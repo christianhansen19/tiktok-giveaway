@@ -98,4 +98,23 @@ test('double entries', async (t) => {
     assert.equal(h.locked, true);
     assert.equal((await admin('set-mult', { id: h.items[0].id, mult: 2 })).status, 409);
   });
+
+  await t.test('remove winner: no winner any more, entries unlock, draw again without a respin', async () => {
+    const before = (await board()).winner.nickname;
+    let r = await admin('remove-winner');
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).removed.nickname, before);
+    const d = await board();
+    assert.equal(d.winner, null);
+    assert.equal(d.draws, 0);
+    assert.equal((await admin('remove-winner')).status, 409, 'nothing left to remove');
+    assert.equal((await admin('drawinfo')).status, 404);
+    const h = await j(admin('history'));
+    assert.equal(h.locked, false, 'Make 2x is back');
+    assert.equal((await admin('set-mult', { id: h.items[0].id, mult: 2 })).status, 200);
+    r = await j(admin('draw', { seed: 'y' }));
+    assert.equal(r.respin, false);
+    assert.equal(r.skipped, 0, 'a removed winner is not skipped: it is a fresh draw');
+    assert.ok((await board()).winner);
+  });
 });

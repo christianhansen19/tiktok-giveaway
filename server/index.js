@@ -48,6 +48,7 @@ function derived() {
     else if (e.type === 'stop') active = false;
     else if (e.type === 'resume' && startIdx !== -1) active = true; // keep counting, no reset
     else if (e.type === 'draw') { result = e; drawIdx = i; winners.push(e.userId); }
+    else if (e.type === 'undraw') { result = null; drawIdx = -1; winners = []; } // winner removed: back to "no winner yet"
   }
   const rows = aggregate(startIdx === -1 ? [] : events.slice(startIdx), EXCLUDED, startIdx);
   cache = { len: events.length, startIdx, drawIdx, active, result, rows, winners };
@@ -417,6 +418,13 @@ async function handle(req, res) {
       if (item.mult !== mult) append({ type: 'mult', ts, ref: id, mult });
       const after = buildQueue(events).find((it) => it.id === id);
       return json(res, 200, { id, mult: after.mult, why: after.why, entries: giftEntries(after.coins, after.mult) });
+    }
+    if (action === 'remove-winner') {
+      // Take the winner away entirely (not a respin): the giveaway goes back to "no winner yet",
+      // entries unlock, and the next draw starts fresh. The draw stays in the log for the record.
+      if (!st.result) return json(res, 409, { error: 'There is no winner to remove.' });
+      append({ type: 'undraw', ts, userId: st.result.userId, nickname: st.result.nickname, note: cleanText(body.note, 200) });
+      return json(res, 200, { removed: { nickname: st.result.nickname }, ...snapshot() });
     }
     if (action === 'drawinfo') {
       // Everything needed to replay the on-screen reveal of the latest draw.

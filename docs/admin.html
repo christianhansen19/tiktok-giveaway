@@ -127,7 +127,9 @@
       <h2>Pick the winner</h2>
       <p class="hint">Stop the giveaway first. The draw show picks the real winner on screen, with confetti, so it can be screen-recorded for Discord. One winner, weighted by entries. The reveal can be replayed, and you can respin to pick a new winner if you need to.</p>
       <div class="result" id="drawOut" hidden></div>
-      <div class="actions" style="grid-template-columns:1fr"><a class="btn" id="showLink" href="draw.html" style="display:grid;place-items:center;text-decoration:none">🎬 Open the draw show</a></div>
+      <div class="actions" style="grid-template-columns:1fr"><a class="btn" id="showLink" href="draw.html" style="display:grid;place-items:center;text-decoration:none">🎬 Open the draw show</a>
+        <button class="btn alt" id="removeWinner" type="button" hidden>✕ Remove winner</button></div>
+      <p class="hint" id="removeHint" hidden style="margin-top:10px"><b>Remove winner</b> takes the win away completely (for example if they broke the rules or can't be reached). Nobody is the winner until you draw again, and you can resume counting or fix gifts first.</p>
       <p class="hint" style="margin-top:10px">Want to rehearse first? The draw show has a practice run that doesn't pick anyone.</p>
     </section>
 
@@ -222,7 +224,10 @@
       $('start').className = d.started ? 'btn alt' : 'btn';
       $('paused').hidden = !(paused && !d.winner);
       $('drawOut').hidden = !d.winner;
+      $('drawOut').dataset.name = d.winner ? d.winner.nickname : '';
       if (d.winner) $('drawOut').textContent = `🏆 Winner: ${d.winner.nickname} · ${fmt.format(d.winner.entries ?? 0)} entries · seed ${d.winner.seed}`;
+      $('removeWinner').hidden = !d.winner;
+      $('removeHint').hidden = !d.winner;
       $('showLink').textContent = d.winner ? '🎬 Draw show: replay or respin' : '🎬 Open the draw show';
     } catch { $('stats').textContent = 'Can’t reach the server.'; }
   }
@@ -408,6 +413,11 @@
     run(async () => { await call('start'); $('drawOut').hidden = true; toast('Giveaway started.', 'ok'); });
   };
   $('stop').onclick = () => run(async () => { await call('stop'); toast('Counting stopped. Gifts are not counted until you resume.', 'ok'); });
+  $('removeWinner').onclick = () => {
+    const name = $('drawOut').dataset.name || 'the winner';
+    if (!confirm(`Remove ${name} as the winner? Nobody will be the winner until you draw again. Their gifts and entries stay.`)) return;
+    run(async () => { await call('remove-winner'); toast(`${name} is no longer the winner. Draw again when you're ready.`, 'ok'); loadHistory(); });
+  };
   $('resume').onclick = () => run(async () => { await call('resume'); toast('Counting resumed. Everyone kept their totals.', 'ok'); });
   $('adjust').onclick = () => run(async () => {
     const opt = $('uid').selectedOptions[0];

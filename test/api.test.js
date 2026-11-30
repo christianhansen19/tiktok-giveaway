@@ -57,7 +57,7 @@ test('API end to end', async (t) => {
   });
 
   await t.test('admin endpoints reject a missing or wrong password', async () => {
-    for (const action of ['check', 'history', 'viewers', 'start', 'stop', 'adjust', 'draw', 'resume', 'drawinfo']) {
+    for (const action of ['check', 'history', 'viewers', 'start', 'stop', 'adjust', 'draw', 'resume', 'drawinfo', 'remove-winner']) {
       assert.equal((await admin(action, {}, 'wrong')).status, 401, action);
     }
     assert.equal((await fetch(`${base()}/admin/start`, { method: 'POST' })).status, 401);

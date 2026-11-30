@@ -26,6 +26,9 @@ A qualifying gift earns **2x entries** when its name contains "Fest" (TikTok LIV
 ## Ornament history (admin page)
 A read-only list of every gift that earned an ornament, newest first, with totals (ornaments, medium, large, people) and a name filter. It updates on its own. A gift removed with "add or remove a gift" drops off the list. Endpoint: `POST /admin/history` (latest 300; `{"all": true}` for everything; password required).
 
+## Remove a winner
+`POST /admin/remove-winner` (the **Remove winner** button on the admin page) takes the win away completely, unlike a respin: there is no winner until you draw again, entries unlock (Make 2x works again), and the next draw is a fresh draw with nobody skipped. The removed draw stays in the log.
+
 ## Draw show (`docs/draw.html`)
 A recordable reveal of the real draw for Discord. Stop the giveaway, open the draw show from the admin page, start a screen recording, press **Clean view**, then **Space**. The server picks the winner (saved, can't be redone; `POST /admin/draw` with `{"force": true}` overrides in an emergency). The page shows every entry as a slice of a bar, sweeps a pointer across it and lands on the server's exact pick, then recomputes the pick from the seed in the browser and shows "✓ Verified". **Replay the reveal** (`POST /admin/drawinfo`) re-shows the same result for another take. A **Practice run** uses current entries and a random seed, is watermarked PRACTICE, and picks nobody. **Respin** (`{"force": true}`, with `skipPrevious` defaulting to true) picks a new winner, by default leaving out everyone who already won. Every spin is kept in the log and the newest one is the official winner.
 
