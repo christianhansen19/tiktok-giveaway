@@ -53,8 +53,6 @@
   .chip.dark { background: var(--ink); color: #fff; }
   .large .chip { background: var(--paper); }
   .large .chip.dark { background: var(--ink); }
-  .foot { margin-top: .55em; font-weight: 700; font-size: .95em; color: var(--muted); }
-  .large .foot { color: var(--ink); }
   .tag { position: absolute; top: .7em; right: .9em; padding: .1em .55em; border-radius: 6px; background: var(--ink); color: #fff; font: 800 .75em/1.6 var(--sans); letter-spacing: .1em; }
   .timer { position: absolute; left: 0; bottom: 0; height: calc(6px * var(--scale)); background: var(--ink); width: 100%; transform-origin: left; }
 
@@ -104,7 +102,6 @@
     <svg class="orn" viewBox="0 0 24 28" aria-hidden="true"><rect class="cap" x="9" y="1" width="6" height="4" rx="1"/><circle class="fill" cx="12" cy="17" r="9"/><circle class="shine" cx="8.5" cy="13.5" r="2.2"/></svg>
     <div>
       <div class="idle-big">1,000+ coins = <em>your name on an ornament</em></div>
-      <div class="idle-small" id="idleSmall">In one gift · 1 entry per 1,000 coins for the $100 gift card</div>
     </div>
   </div>
 </div>
@@ -156,7 +153,6 @@
   function cardHTML(p) {
     const large = p.size === 'large';
     const gift = p.giftName ? `sent ${esc(p.giftName)} · ${fmt.format(p.coins)} coins` : `sent ${fmt.format(p.coins)} coins`;
-    const foot = p.rank ? `Now ${fmt.format(p.totalEntries)} ${p.totalEntries === 1 ? 'entry' : 'entries'} · #${p.rank} on the board` : `Now ${fmt.format(p.totalEntries)} entries`;
     return `<div class="card ${large ? 'large' : 'medium'}">
       ${p.kind === 'test' ? '<span class="tag">TEST</span>' : ''}
       ${ornSvg}
@@ -165,7 +161,6 @@
         <div class="name">${esc(p.nickname)}</div>
         <div class="gift">${gift}</div>
         <div class="chips"><span class="chip">${large ? 'Large' : 'Medium'} ornament</span><span class="chip dark">+${fmt.format(p.entriesGained)} ${p.entriesGained === 1 ? 'entry' : 'entries'}</span></div>
-        <div class="foot">${foot}</div>
       </div>
       <div class="timer" id="timer"></div>
     </div>`;

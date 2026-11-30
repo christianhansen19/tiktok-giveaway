@@ -55,13 +55,20 @@ function derived() {
 }
 const currentState = () => derived();
 
-const QUEUE_DONE_SHOWN = 100;
-function queueSnapshot() {
-  // Every unwritten ornament, plus the latest few written ones (keeps the payload small on a long giveaway).
-  const items = buildQueue(events);
-  const pending = items.filter((i) => !i.done);
-  const done = items.filter((i) => i.done);
-  return { items: [...pending, ...done.slice(-QUEUE_DONE_SHOWN)], pending: pending.length, done: done.length, now: Date.now() };
+const HISTORY_SHOWN = 300;
+// Every gift that earned an ornament in the current giveaway, newest first (read-only list for Olivia).
+function historySnapshot(all = false) {
+  const items = buildQueue(events).map(({ nickname, userId, size, coins, ts, id }) => {
+    const e = events[Number(id)];
+    return { id, nickname: nickname ?? userId, size, coins, giftName: e?.giftName ?? null, manual: e?.type === 'adjust', ts };
+  }).reverse();
+  const medium = items.filter((i) => i.size === 'medium').length;
+  return {
+    items: all ? items : items.slice(0, HISTORY_SHOWN),
+    total: items.length, medium, large: items.length - medium,
+    people: new Set(buildQueue(events).map((i) => i.userId)).size,
+    now: Date.now(),
+  };
 }
 
 // Everyone in the draw pool, in the exact order the draw walks them (for the on-screen reveal).
@@ -291,19 +298,12 @@ async function handle(req, res) {
       broadcast({ kind: 'test', ts: Date.now(), nickname: 'Test Viewer', coins, giftName: large ? 'Test Lion' : 'Test Galaxy', size: large ? 'large' : 'medium', entriesGained: giftEntries(coins), totalEntries: giftEntries(coins), rank: 1 });
       return json(res, 200, { ok: true, overlays: overlayClients.size });
     }
-    if (action === 'queue') return json(res, 200, queueSnapshot());
+    if (action === 'history') return json(res, 200, historySnapshot(body.all === true));
     if (action === 'viewers') {
       // Everyone who has sent a gift, for the "add or remove a gift" picker.
       const list = st.rows.map((r) => ({ userId: r.userId, nickname: r.nickname ?? r.userId, coins: r.coins, entries: r.entries }));
       list.sort((a, b) => String(a.nickname).localeCompare(String(b.nickname), undefined, { sensitivity: 'base' }));
       return json(res, 200, { viewers: list });
-    }
-    if (action === 'ornament') {
-      // Olivia ticks an ornament as written (done: true) or un-ticks it (done: false).
-      const item = buildQueue(events).find((i) => i.id === String(body.itemId));
-      if (!item) return json(res, 404, { error: 'that ornament is no longer in the queue' });
-      if (item.done !== !!body.done) append({ type: 'ornament_check', ts, itemId: item.id, done: !!body.done });
-      return json(res, 200, queueSnapshot());
     }
     if (action === 'start') {
       // Starting wipes the board, so refuse while one is running (guards double-taps and two admins).

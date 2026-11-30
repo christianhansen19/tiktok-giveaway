@@ -51,13 +51,13 @@ test('API end to end', async (t) => {
     assert.equal(d.viewers, 0);
     assert.deepEqual(d.board, []);
     assert.equal('owed' in d, false, 'no leftover shipping list on the public feed');
-    const pre = await fetch(`${base()}/admin/queue`, { method: 'OPTIONS' });
+    const pre = await fetch(`${base()}/admin/history`, { method: 'OPTIONS' });
     assert.equal(pre.status, 204);
     assert.equal((await fetch(`${base()}/nope`)).status, 404);
   });
 
   await t.test('admin endpoints reject a missing or wrong password', async () => {
-    for (const action of ['check', 'queue', 'viewers', 'ornament', 'start', 'stop', 'adjust', 'draw']) {
+    for (const action of ['check', 'history', 'viewers', 'start', 'stop', 'adjust', 'draw', 'resume', 'drawinfo']) {
       assert.equal((await admin(action, {}, 'wrong')).status, 401, action);
     }
     assert.equal((await fetch(`${base()}/admin/start`, { method: 'POST' })).status, 401);
@@ -118,21 +118,16 @@ test('API end to end', async (t) => {
     }));
   });
 
-  await t.test('ornament queue: one row per qualifying gift, check/uncheck, bad id', async () => {
-    let q = await jsonOf(await admin('queue'));
-    assert.equal(q.items.length, 4); // 12000, 1500, 1500, 5200 (the two 600s add nothing)
-    assert.deepEqual(q.items.map((i) => i.size), ['large', 'medium', 'medium', 'medium']);
-    assert.equal(q.pending, 4);
-    const id = q.items[0].id;
-    q = await jsonOf(await admin('ornament', { itemId: id, done: true }));
-    assert.deepEqual([q.pending, q.done], [3, 1]);
-    q = await jsonOf(await admin('ornament', { itemId: id, done: true })); // idempotent
-    assert.deepEqual([q.pending, q.done], [3, 1]);
-    assert.equal((await admin('ornament', { itemId: '9999', done: true })).status, 404);
-    assert.equal((await admin('ornament', {})).status, 404);
-    q = await jsonOf(await admin('ornament', { itemId: id, done: false }));
-    assert.deepEqual([q.pending, q.done], [4, 0]);
-    await admin('ornament', { itemId: id, done: true });
+  await t.test('ornament history: one row per qualifying gift, newest first, with totals', async () => {
+    const h = await jsonOf(await admin('history'));
+    // gifts were: Brandt 12000, Matt 1500, Matt 1500, Paul 600, Paul 600, d 5200 (the 600s earn nothing)
+    assert.deepEqual(h.items.map((i) => [i.nickname, i.size, i.coins]), [
+      ['<img src=x onerror=alert(1)>', 'medium', 5200], ['Matt', 'medium', 1500], ['Matt', 'medium', 1500], ['Brandt', 'large', 12000],
+    ]);
+    assert.deepEqual([h.total, h.medium, h.large, h.people], [4, 3, 1, 3]);
+    assert.ok(h.items.every((i) => i.manual === true && i.ts > 0));
+    assert.ok(h.items[0].ts >= h.items[3].ts, 'newest first');
+    assert.equal((await admin('ornament', { itemId: '1', done: true })).status, 404, 'check-offs are gone');
   });
 
   await t.test('draw: refused while running; works once stopped; cannot be redone', async () => {
@@ -191,7 +186,7 @@ test('API end to end', async (t) => {
 
   await t.test('survives a restart, and a corrupt log line does not stop it booting', async () => {
     const before = await board();
-    const qBefore = await jsonOf(await admin('queue'));
+    const hBefore = await jsonOf(await admin('history'));
     await stop(srv);
     fs.appendFileSync(path.join(dir, 'events.jsonl'), '{"type":"gift","userId":"zz","coi'); // partial line from a crash
     srv = await boot(dir);
@@ -200,8 +195,8 @@ test('API end to end', async (t) => {
     assert.equal(after.totalCoins, before.totalCoins);
     assert.equal(after.totalEntries, before.totalEntries);
     assert.equal(after.winner.nickname, before.winner.nickname);
-    const qAfter = await jsonOf(await admin('queue'));
-    assert.deepEqual([qAfter.pending, qAfter.done], [qBefore.pending, qBefore.done]);
+    const hAfter = await jsonOf(await admin('history'));
+    assert.deepEqual(hAfter.items, hBefore.items);
   });
 
   await t.test('resume turns counting back on without wiping anything', async () => {
@@ -224,18 +219,20 @@ test('API end to end', async (t) => {
     const d = await board();
     assert.equal(d.viewers, 0);
     assert.equal(d.winner, null);
-    assert.equal((await jsonOf(await admin('queue'))).items.length, 0);
+    assert.equal((await jsonOf(await admin('history'))).total, 0);
   });
 
-  await t.test('drawinfo is 404 before any winner; queue payload is capped to pending + latest 100 written', async () => {
+  await t.test('drawinfo is 404 before any winner; history is capped at 300 unless all is asked for; removed gifts disappear', async () => {
     assert.equal((await admin('drawinfo')).status, 404);
-    for (let i = 0; i < 130; i++) await admin('adjust', { userId: `u${i}`, nickname: `U${i}`, coins: 1000 });
-    let q = await jsonOf(await admin('queue'));
-    assert.equal(q.pending, 130);
-    for (const it of q.items.slice(0, 120)) await admin('ornament', { itemId: it.id, done: true });
-    q = await jsonOf(await admin('queue'));
-    assert.deepEqual([q.pending, q.done], [10, 120]);
-    assert.equal(q.items.length, 10 + 100, 'all pending plus only the latest 100 written');
+    for (let i = 0; i < 310; i++) await admin('adjust', { userId: `u${i}`, nickname: `U${i}`, coins: 1000 });
+    let h = await jsonOf(await admin('history'));
+    assert.deepEqual([h.items.length, h.total, h.medium, h.large, h.people], [300, 310, 310, 0, 310]);
+    assert.equal(h.items[0].nickname, 'U309', 'newest first');
+    assert.equal((await jsonOf(await admin('history', { all: true }))).items.length, 310);
+    await admin('adjust', { userId: 'u309', nickname: 'U309', coins: -1000 });
+    h = await jsonOf(await admin('history'));
+    assert.equal(h.total, 309);
+    assert.equal(h.items[0].nickname, 'U308', 'a removed gift drops off the list');
   });
 
   await t.test('bad input never crashes the server', async () => {

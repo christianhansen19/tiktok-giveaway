@@ -20,8 +20,8 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"userId":"123","coins"
 ```
 Gifts only count while the giveaway is running. **Stop** pauses counting, **Resume** (`POST /admin/resume`) continues with everyone's totals, and **Start** begins a new giveaway and wipes the board (refused while one is running). The draw seed is returned and stored so the result can be re-verified.
 
-## Ornament queue (admin page)
-Every ornament earned (one per ornament, oldest first) appears in the admin page's **Ornament queue**, so Olivia can write each name and tick it off. Ticks are saved in the server log, so they survive restarts and show on every device. Pressing Start for a new giveaway warns if ornaments are still unwritten. Endpoints: `POST /admin/queue` and `POST /admin/ornament {itemId, done}` (password required). Public: `GET /leaderboard` (viewers with entries, plus a short list of others), `GET /lookup?q=name` (search everyone), `GET /health`.
+## Ornament history (admin page)
+A read-only list of every gift that earned an ornament, newest first, with totals (ornaments, medium, large, people) and a name filter. It updates on its own. A gift removed with "add or remove a gift" drops off the list. Endpoint: `POST /admin/history` (latest 300; `{"all": true}` for everything; password required).
 
 ## Draw show (`docs/draw.html`)
 A recordable reveal of the real draw for Discord. Stop the giveaway, open the draw show from the admin page, start a screen recording, press **Clean view**, then **Space**. The server picks the winner (saved, can't be redone; `POST /admin/draw` with `{"force": true}` overrides in an emergency). The page shows every entry as a slice of a bar, sweeps a pointer across it and lands on the server's exact pick, then recomputes the pick from the seed in the browser and shows "✓ Verified". **Replay the reveal** (`POST /admin/drawinfo`) re-shows the same result for another take. A **Practice run** uses current entries and a random seed, is watermarked PRACTICE, and picks nobody. **Respin** (`{"force": true}`, with `skipPrevious` defaulting to true) picks a new winner, by default leaving out everyone who already won. Every spin is kept in the log and the newest one is the official winner.
@@ -29,7 +29,7 @@ A recordable reveal of the real draw for Discord. Stop the giveaway, open the dr
 ## OBS gift popups (`docs/overlay.html`)
 A thank-you card pops up on stream for every qualifying gift (a single gift of 1,000+ coins while the giveaway runs): name, gift, ornament size and entries gained. Large ornaments get a gold card and confetti. Popups queue one at a time, no sound.
 
-In OBS: **Sources → + → Browser**, URL `https://christianhansen19.github.io/tiktok-giveaway/overlay.html`, width 1920, height 1080 (the page is transparent). Options: `?pos=bottom-left|bottom-right|top-left|top-right|center`, `?scale=1.25`, `?hold=6` (seconds), `?test=1` (sample popups for positioning), `?idle=0` (hide the resting card). Between gifts it shows a resting card: "1,000+ coins = your name on an ornament", which fades out while a gift popup plays. The admin page builds the URL and has **Test popup** buttons.
+In OBS: **Sources → + → Browser**, URL `https://christianhansen19.github.io/tiktok-giveaway/overlay.html`, width 1920, height 1080 (the page is transparent). Options: `?pos=bottom-left|bottom-right|top-left|top-right|center`, `?scale=1.25`, `?hold=6` (seconds), `?test=1` (sample popups for positioning), `?idle=0` (hide the resting card). Between gifts it shows a resting card, "1,000+ coins = your name on an ornament", which fades out while a gift popup plays. Popups show the name, gift, ornament size and entries gained. The admin page builds the URL and has **Test popup** buttons.
 
 Under the hood: `GET /overlay/stream` (Server-Sent Events, heartbeat every 20s) and `GET /overlay/recent?since=<ms>` so a reconnecting overlay catches up on the last 2 minutes (not across a server restart).
 
