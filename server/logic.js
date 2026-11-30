@@ -24,9 +24,79 @@ export function rewards(coins) {
   };
 }
 
-// Draw entries earned by ONE gift worth `coins`.
-export function giftEntries(coins) {
-  return coins >= MIN_GIFT ? Math.floor(coins / 1000) : 0;
+// Draw entries earned by ONE gift worth `coins`. `mult` = 2 for doubled gifts (LIVE Fest
+// gifts and gifts sent during bonus time). Only entries double: the 1,000-coin minimum and
+// the ornament size always use the real coins.
+export function giftEntries(coins, mult = 1) {
+  return coins >= MIN_GIFT ? Math.floor(coins / 1000) * (mult === 2 ? 2 : 1) : 0;
+}
+
+// TikTok LIVE Fest gifts all carry "Fest" in their name (LIVE FEST 26, FEST World, ...).
+export function isFestGift(name) {
+  return /fest/i.test(String(name ?? ''));
+}
+
+// ---- Double-entry bonus time ----
+// A daily window in a given time zone (default 9-10 PM Eastern, TikTok's reported Bonus Hour),
+// active until `untilDate` (inclusive, that zone's calendar date). Windows may cross midnight.
+export const DEFAULT_BONUS = {
+  festDouble: true,
+  daily: { on: true, start: '21:00', end: '22:00', tz: 'America/New_York', untilDate: '2026-12-21' },
+};
+const fmtCache = new Map();
+function zoned(ts, tz) {
+  let f = fmtCache.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    fmtCache.set(tz, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+const toMin = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm ?? ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const prevDate = (d) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+
+// Is `ts` inside the daily bonus window?
+export function inBonusWindow(ts, daily) {
+  if (!daily?.on) return false;
+  const start = toMin(daily.start), end = toMin(daily.end);
+  if (start == null || end == null || start === end) return false;
+  let tz = daily.tz || 'America/New_York';
+  let z;
+  try { z = zoned(ts, tz); } catch { z = zoned(ts, (tz = 'America/New_York')); }
+  let inside, windowDate = z.date;
+  if (start < end) inside = z.min >= start && z.min < end;
+  else { // crosses midnight: the part after midnight belongs to the previous day's window
+    inside = z.min >= start || z.min < end;
+    if (z.min < end) windowDate = prevDate(z.date);
+  }
+  if (!inside) return false;
+  return !daily.untilDate || windowDate <= daily.untilDate;
+}
+
+// Multiplier for a live gift at the moment it arrives: Fest gifts and bonus time = 2x (never 4x).
+export function giftMult(giftName, ts, settings = DEFAULT_BONUS) {
+  if (settings?.festDouble !== false && isFestGift(giftName)) return { mult: 2, why: 'fest' };
+  if (inBonusWindow(ts, settings?.daily)) return { mult: 2, why: 'bonus' };
+  return { mult: 1, why: null };
+}
+
+// Bonus status at `ts`: whether it's on, when it ends, and when the next window starts
+// (found by stepping minute by minute, at most 2 days ahead).
+export function bonusStatus(ts, settings = DEFAULT_BONUS) {
+  const daily = settings?.daily;
+  const minute = Math.floor(ts / 60000) * 60000;
+  const active = inBonusWindow(ts, daily);
+  let endsAt = null, nextStart = null;
+  for (let t = minute + 60000, n = 0; n < 2 * 1440; t += 60000, n++) {
+    const on = inBonusWindow(t, daily);
+    if (active && !on) { endsAt = t; break; }
+    if (!active && on) { nextStart = t; break; }
+  }
+  return { active, endsAt, nextStart };
 }
 
 // Convert a raw TikTok gift message into a log event, or null if it should not count yet.
@@ -60,9 +130,19 @@ export function giftToEvent(data, now = Date.now()) {
 // Rebuild per-viewer results from the event log (the log is the source of truth).
 // events: gift {coins} = one gift; adjust {coins} = add one gift of that value (positive)
 // or remove a mistakenly counted gift of that value (negative).
-export function aggregate(events, excluded = new Set()) {
+// `offset` = position of events[0] in the full log, so 'mult' overrides (which point at a
+// gift by its log position) line up when a slice of the log is passed in.
+// Each gift's multiplier = the latest 'mult' override for it, else the one stamped when logged.
+export function multOverrides(events) {
+  const m = new Map();
+  for (const e of events) if (e.type === 'mult') m.set(String(e.ref), e.mult === 2 ? 2 : 1);
+  return m;
+}
+export function aggregate(events, excluded = new Set(), offset = 0) {
   const byUser = new Map();
-  for (const e of events) {
+  const over = multOverrides(events);
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i];
     if (e.type !== 'gift' && e.type !== 'adjust') continue;
     const u = byUser.get(e.userId) ?? {
       userId: e.userId, nickname: e.nickname, coins: 0, entries: 0, orn: { medium: 0, large: 0 },
@@ -71,7 +151,8 @@ export function aggregate(events, excluded = new Set()) {
     const value = Math.abs(e.coins);
     const r = rewards(value);
     for (const t of TIERS) u.orn[t.key] += sign * r[t.key];
-    u.entries += sign * giftEntries(value);
+    const mult = over.get(String(offset + i)) ?? e.mult ?? 1;
+    u.entries += sign * giftEntries(value, mult);
     u.coins += e.coins;
     if (e.nickname) u.nickname = e.nickname; // latest nickname wins
     byUser.set(e.userId, u);
@@ -140,6 +221,7 @@ export function draw(board, seed) {
 //  - each gift / positive manual adjust of 1,000+ coins adds one item (medium or large)
 //  - a negative manual adjust cancels the latest still-unwritten item of that size for that viewer
 //  - `ornament_check` events mark an item written / un-written (last event wins)
+//  - each item carries its entry multiplier (1 or 2), including any 'mult' fix made afterwards
 // Item id = "<position in the full log>". The log is append-only, so ids never change.
 // Legacy: before the one-ornament-per-gift rule, check-offs used ids like "12-small", "12-large".
 // If any legacy id for a gift's position is ticked, that gift counts as written (unless an
@@ -148,6 +230,7 @@ export function buildQueue(events) {
   const startIdx = events.map((e) => e.type).lastIndexOf('start');
   if (startIdx === -1) return [];
   const items = [];
+  const over = multOverrides(events.slice(startIdx));
   const explicit = new Map(); // new-style id -> done
   const legacy = new Map(); // log position -> Set of ticked legacy ids
   const isDone = (id) => {
@@ -172,7 +255,12 @@ export function buildQueue(events) {
     const size = value >= LARGE_MIN ? 'large' : value >= MIN_GIFT ? 'medium' : null;
     if (!size) continue;
     if (e.coins >= 0) {
-      items.push({ id: String(i), userId: e.userId, nickname: e.nickname, size, coins: e.coins, ts: e.ts });
+      const id = String(i);
+      const set = over.has(id);
+      const mult = set ? over.get(id) : (e.mult === 2 ? 2 : 1);
+      // why: 'fest' | 'bonus' | 'manual' (doubled by hand) | null
+      const why = mult !== 2 ? null : set && e.mult !== 2 ? 'manual' : e.why ?? 'manual';
+      items.push({ id, userId: e.userId, nickname: e.nickname, size, coins: e.coins, ts: e.ts, mult, why });
     } else {
       for (let j = items.length - 1; j >= 0; j--) {
         const it = items[j];

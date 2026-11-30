@@ -87,6 +87,10 @@
   .idle-big { font: 400 1.75em/1.05 var(--display); }
   .idle-big em { font-style: normal; color: var(--rose-deep); }
   .idle-small { margin-top: .3em; font-weight: 700; color: var(--muted); font-size: .95em; }
+  .idle-bonus { display: inline-block; margin-top: .4em; padding: .15em .7em; border: calc(2px * var(--scale)) solid var(--ink); border-radius: 999px; background: var(--gold, #e8b84a); font: 800 .85em/1.4 var(--sans); animation: glow 1.6s ease-in-out infinite; }
+  .idle-bonus[hidden] { display: none; }
+  @keyframes glow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  .chip.gold { background: var(--gold, #e8b84a); color: var(--ink); }
   .idle-slot { transition: opacity .45s ease, transform .45s ease; }
   .idle-slot.gone { opacity: 0; transform: translateY(calc(12px * var(--scale))) scale(.97); }
 
@@ -102,6 +106,7 @@
     <svg class="orn" viewBox="0 0 24 28" aria-hidden="true"><rect class="cap" x="9" y="1" width="6" height="4" rx="1"/><circle class="fill" cx="12" cy="17" r="9"/><circle class="shine" cx="8.5" cy="13.5" r="2.2"/></svg>
     <div>
       <div class="idle-big">1,000+ coins = <em>your name on an ornament</em></div>
+      <div class="idle-bonus" id="idleBonus" hidden>⚡ Double entries right now!</div>
     </div>
   </div>
 </div>
@@ -160,7 +165,7 @@
         <div class="ty">thank you</div>
         <div class="name">${esc(p.nickname)}</div>
         <div class="gift">${gift}</div>
-        <div class="chips"><span class="chip">${large ? 'Large' : 'Medium'} ornament</span><span class="chip dark">+${fmt.format(p.entriesGained)} ${p.entriesGained === 1 ? 'entry' : 'entries'}</span></div>
+        <div class="chips"><span class="chip">${large ? 'Large' : 'Medium'} ornament</span><span class="chip dark">+${fmt.format(p.entriesGained)} ${p.entriesGained === 1 ? 'entry' : 'entries'}</span>${p.mult === 2 ? `<span class="chip gold">${p.why === 'fest' ? '2x Fest bonus' : p.why === 'bonus' ? '2x bonus time' : '2x entries'}</span>` : ''}</div>
       </div>
       <div class="timer" id="timer"></div>
     </div>`;
@@ -220,10 +225,13 @@
   // ---------- live connection ----------
   let lastTs = Date.now(); // only show gifts from now on, never a backlog on first load
   function status(t) { if (DEBUG) { $('debug').hidden = false; $('debug').textContent = t; } }
+  // Bonus time badge on the resting card (pushed by the server when it switches on/off).
+  function setBonus(b) { $('idleBonus').hidden = !(b && b.active); }
   async function catchUp() {
     try {
       const r = await (await fetch(`${API}/overlay/recent?since=${lastTs}`, { cache: 'no-store' })).json();
       for (const p of r.popups) { lastTs = Math.max(lastTs, p.ts); enqueue(p); }
+      if (r.bonus) setBonus(r.bonus);
     } catch {}
   }
   function connect() {
@@ -232,6 +240,7 @@
     es.addEventListener('popup', (ev) => {
       try { const p = JSON.parse(ev.data); lastTs = Math.max(lastTs, p.ts); enqueue(p); } catch {}
     });
+    es.addEventListener('bonus', (ev) => { try { setBonus(JSON.parse(ev.data)); } catch {} });
     es.addEventListener('error', () => status('reconnecting…')); // EventSource retries on its own
   }
 
@@ -242,9 +251,11 @@
     const samples = [
       { kind: 'test', nickname: 'Test Viewer', coins: 1500, giftName: 'Galaxy', size: 'medium', entriesGained: 1, totalEntries: 3, rank: 4 },
       { kind: 'test', nickname: 'Big Gifter ✨', coins: 15000, giftName: 'Lion', size: 'large', entriesGained: 15, totalEntries: 27, rank: 1 },
+      { kind: 'test', nickname: 'Fest Fan', coins: 1599, giftName: 'FEST Musician', size: 'medium', entriesGained: 2, mult: 2, why: 'fest', totalEntries: 2, rank: 9 },
     ];
     let n = 0;
     const fire = () => { const s = samples[n++ % samples.length]; enqueue({ ...s, id: `test-${n}`, ts: Date.now() }); };
+    if (params.has('bonus')) setBonus({ active: true });
     fire(); setInterval(() => { if (!showing) fire(); }, 5000);
   } else {
     connect();

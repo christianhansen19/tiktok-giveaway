@@ -20,6 +20,9 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"userId":"123","coins"
 ```
 Gifts only count while the giveaway is running. **Stop** pauses counting, **Resume** (`POST /admin/resume`) continues with everyone's totals, and **Start** begins a new giveaway and wipes the board (refused while one is running). The draw seed is returned and stored so the result can be re-verified.
 
+## Double entries (LIVE Fest and bonus time)
+A qualifying gift earns **2x entries** when its name contains "Fest" (TikTok LIVE Fest gifts) or when it arrives during the daily bonus window (default 9-10 PM Eastern, through 2026-12-21). It is never 4x, the 1,000-coin minimum and ornament size always use the real coins, and the decision is stored on the gift when it's logged, so changing settings never rewrites past gifts. Settings: `POST /admin/bonus` (read), `POST /admin/bonus-settings` `{"festDouble":true,"daily":{"on":true,"start":"21:00","end":"22:00","untilDate":"2026-12-21"}}`. Fix a gift afterwards with `POST /admin/set-mult` `{"id":"<history id>","mult":2}` (the **Make 2x / Make 1x** button in the Ornament history; refused once a winner is drawn). `adjust` takes `"double": true` for a manual 2x gift; removing a gift takes back the entries it actually earned. `/leaderboard` includes `bonus: {active, endsAt, nextStart, festDouble}`, and overlay popups carry `mult` and `why` (`fest`, `bonus` or `manual`).
+
 ## Ornament history (admin page)
 A read-only list of every gift that earned an ornament, newest first, with totals (ornaments, medium, large, people) and a name filter. It updates on its own. A gift removed with "add or remove a gift" drops off the list. Endpoint: `POST /admin/history` (latest 300; `{"all": true}` for everything; password required).
 

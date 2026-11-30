@@ -84,6 +84,15 @@ test('OBS overlay stream', async (t) => {
     assert.equal(got[1].totalEntries, 15);
     assert.equal(got[0].kind, 'manual');
     assert.ok(got.every((p) => p.id && p.ts));
+    assert.ok(got.every((p) => p.mult === 1 && p.why === null), 'normal gifts are 1x');
+  });
+
+  await t.test('a doubled gift pops up with 2x entries', async () => {
+    await admin('adjust', { userId: 'e', nickname: 'Fest Fan', coins: 1599, double: true });
+    const got = await s.waitFor(3);
+    assert.deepEqual([got[2].nickname, got[2].mult, got[2].why, got[2].entriesGained, got[2].size], ['Fest Fan', 2, 'manual', 2, 'medium']);
+    await admin('adjust', { userId: 'e', nickname: 'Fest Fan', coins: -1599 });
+    s.popups.pop(); // keep the later counts in this file unchanged
   });
 
   await t.test('removing a gift never pops up; nothing pops while stopped', async () => {
@@ -95,7 +104,7 @@ test('OBS overlay stream', async (t) => {
 
   await t.test('recent endpoint lets a reconnecting overlay catch up', async () => {
     const all = await (await fetch(`${base}/overlay/recent?since=0`)).json();
-    assert.equal(all.popups.length, 2);
+    assert.equal(all.popups.length, 3);
     const after = await (await fetch(`${base}/overlay/recent?since=${all.popups[0].ts}`)).json();
     assert.ok(after.popups.every((p) => p.ts > all.popups[0].ts));
   });

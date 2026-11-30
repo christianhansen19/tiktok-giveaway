@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
-import { aggregate, buildQueue, draw, findViewers, giftEntries, giftToEvent, rewards } from './logic.js';
+import { aggregate, bonusStatus, buildQueue, DEFAULT_BONUS, draw, findViewers, giftEntries, giftMult, giftToEvent, rewards } from './logic.js';
 
 const TIKTOK_USERNAME = process.env.TIKTOK_USERNAME; // streamer's @handle, no "@"
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN; // required for admin endpoints
@@ -49,24 +49,53 @@ function derived() {
     else if (e.type === 'resume' && startIdx !== -1) active = true; // keep counting, no reset
     else if (e.type === 'draw') { result = e; drawIdx = i; winners.push(e.userId); }
   }
-  const rows = aggregate(startIdx === -1 ? [] : events.slice(startIdx), EXCLUDED);
+  const rows = aggregate(startIdx === -1 ? [] : events.slice(startIdx), EXCLUDED, startIdx);
   cache = { len: events.length, startIdx, drawIdx, active, result, rows, winners };
   return cache;
 }
 const currentState = () => derived();
 
+// ---- Double entries: LIVE Fest gifts + daily bonus time ----
+// Settings are stored in the log (latest 'bonus_settings' event wins), defaults otherwise.
+function bonusSettings() {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === 'bonus_settings') return { festDouble: e.festDouble !== false, daily: { ...DEFAULT_BONUS.daily, ...e.daily } };
+  }
+  return DEFAULT_BONUS;
+}
+let bonusCache = { key: '' };
+function bonusNow(ts = Date.now()) {
+  const settings = bonusSettings();
+  const key = `${Math.floor(ts / 60000)}|${JSON.stringify(settings)}`;
+  if (bonusCache.key !== key) bonusCache = { key, status: bonusStatus(ts, settings), settings };
+  return { ...bonusCache.status, festDouble: settings.festDouble, daily: settings.daily };
+}
+// Multiplier for a live gift, decided (and stored on the event) the moment it arrives.
+function stampMult(e) {
+  const { mult, why } = giftMult(e.giftName, e.ts, bonusSettings());
+  if (mult === 2) { e.mult = 2; e.why = why; }
+  return e;
+}
+const publicBonus = () => {
+  const b = bonusNow();
+  return { active: b.active, endsAt: b.endsAt, nextStart: b.nextStart, festDouble: b.festDouble };
+};
+
 const HISTORY_SHOWN = 300;
 // Every gift that earned an ornament in the current giveaway, newest first (read-only list for Olivia).
 function historySnapshot(all = false) {
-  const items = buildQueue(events).map(({ nickname, userId, size, coins, ts, id }) => {
+  const items = buildQueue(events).map(({ nickname, userId, size, coins, ts, id, mult, why }) => {
     const e = events[Number(id)];
-    return { id, nickname: nickname ?? userId, size, coins, giftName: e?.giftName ?? null, manual: e?.type === 'adjust', ts };
+    return { id, nickname: nickname ?? userId, size, coins, giftName: e?.giftName ?? null, manual: e?.type === 'adjust', ts,
+      mult, why, entries: giftEntries(coins, mult) };
   }).reverse();
   const medium = items.filter((i) => i.size === 'medium').length;
   return {
     items: all ? items : items.slice(0, HISTORY_SHOWN),
     total: items.length, medium, large: items.length - medium,
     people: new Set(buildQueue(events).map((i) => i.userId)).size,
+    locked: !!derived().result, // after a winner is drawn, 2x fixes are no longer allowed
     now: Date.now(),
   };
 }
@@ -93,6 +122,7 @@ function snapshot() {
       (t, r) => ({ medium: t.medium + r.rewards.medium, large: t.large + r.rewards.large }),
       { medium: 0, large: 0 },
     ),
+    bonus: publicBonus(),
     winner: result ? { nickname: result.nickname, coins: result.coins, entries: result.entries, seed: result.seed, at: result.ts } : null,
   };
 }
@@ -117,12 +147,23 @@ function popupFor(e, kind) {
   if (e.coins <= 0 || coins < 1000) return null; // only qualifying gifts get a popup
   const r = rewards(coins);
   const row = derived().rows.find((x) => x.userId === e.userId);
+  const mult = e.mult === 2 ? 2 : 1;
   return {
     kind, ts: Date.now(), nickname: e.nickname ?? e.userId, coins, giftName: e.giftName ?? null,
-    size: r.large ? 'large' : 'medium', entriesGained: giftEntries(coins),
-    totalEntries: row?.entries ?? giftEntries(coins), rank: row?.rank ?? null,
+    size: r.large ? 'large' : 'medium', entriesGained: giftEntries(coins, mult), mult, why: mult === 2 ? e.why ?? 'manual' : null,
+    totalEntries: row?.entries ?? giftEntries(coins, mult), rank: row?.rank ?? null,
   };
 }
+// Tell overlays when bonus time switches on or off (checked every 15s, and sent on connect).
+const bonusFrame = () => `event: bonus\ndata: ${JSON.stringify(publicBonus())}\n\n`;
+let lastBonusActive = null;
+setInterval(() => {
+  const on = bonusNow().active;
+  if (on === lastBonusActive) return;
+  lastBonusActive = on;
+  const frame = bonusFrame();
+  for (const res of overlayClients) { try { res.write(frame); } catch { overlayClients.delete(res); } }
+}, 15_000);
 function notifyOverlay(e, kind) {
   if (!derived().active) return;
   const p = popupFor(e, kind);
@@ -194,9 +235,10 @@ if (TIKTOK_USERNAME) {
       if (!e) return;
       if (e.msgId && seen.has(e.msgId)) return;
       if (e.msgId) seen.add(e.msgId);
+      stampMult(e);
       append(e);
       notifyOverlay(e, 'gift');
-      console.log(`+${e.coins} coins from ${e.nickname} (${e.giftName})`);
+      console.log(`+${e.coins} coins from ${e.nickname} (${e.giftName})${e.mult === 2 ? ` x2 ${e.why}` : ''}`);
     });
     conn.on(WebcastEvent.STREAM_END, () => { if (conn === current) dropConnection('Stream ended'); });
     conn.on(ControlEvent.DISCONNECTED, () => {
@@ -260,7 +302,7 @@ async function handle(req, res) {
       'X-Accel-Buffering': 'no',
       'Access-Control-Allow-Origin': ALLOW_ORIGIN,
     });
-    res.write('retry: 3000\n: connected\n\n');
+    res.write('retry: 3000\n: connected\n\n' + bonusFrame());
     overlayClients.add(res);
     req.on('close', () => overlayClients.delete(res));
     return;
@@ -268,7 +310,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/overlay/recent') {
     const since = Number(url.searchParams.get('since') ?? 0);
     const cutoff = Date.now() - RECENT_MS;
-    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), now: Date.now() });
+    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), bonus: publicBonus(), now: Date.now() });
   }
   if (req.method === 'GET' && url.pathname === '/leaderboard') return json(res, 200, snapshot());
   if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, tiktok, now: Date.now() });
@@ -329,16 +371,59 @@ async function handle(req, res) {
         return json(res, 400, { error: 'userId and a gift value between 1 and 10,000,000 coins are required' });
       }
       const adj = { type: 'adjust', ts, userId, nickname: cleanText(body.nickname, 80) ?? userId, coins: Math.trunc(coins), note: cleanText(body.note, 200) };
+      if (adj.coins > 0) {
+        if (body.double === true) { adj.mult = 2; adj.why = 'manual'; }
+      } else {
+        // Removing a gift takes back the entries it actually earned: use the multiplier of the
+        // gift this removal cancels (the viewer's latest matching ornament), unless told otherwise.
+        const size = Math.abs(adj.coins) >= 10000 ? 'large' : Math.abs(adj.coins) >= 1000 ? 'medium' : null;
+        const target = size && buildQueue(events).filter((it) => it.userId === userId && it.size === size && !it.done).pop();
+        const mult = body.double === true ? 2 : body.double === false ? 1 : target?.mult ?? 1;
+        if (mult === 2) adj.mult = 2;
+      }
       append(adj);
       notifyOverlay(adj, 'manual'); // a gift added by hand still gets its on-stream thank-you
       return json(res, 200, snapshot());
+    }
+    if (action === 'bonus') return json(res, 200, { ...bonusNow(), now: Date.now() });
+    if (action === 'bonus-settings') {
+      const cur = bonusSettings();
+      const d = body.daily ?? {};
+      const hhmm = (v, fb) => (typeof v === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v) ? v : fb);
+      const date = (v, fb) => (v === '' || v === null ? '' : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fb);
+      let tz = typeof d.tz === 'string' ? d.tz : cur.daily.tz;
+      try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch { return json(res, 400, { error: 'unknown time zone' }); }
+      const next = {
+        type: 'bonus_settings', ts,
+        festDouble: typeof body.festDouble === 'boolean' ? body.festDouble : cur.festDouble,
+        daily: {
+          on: typeof d.on === 'boolean' ? d.on : cur.daily.on,
+          start: hhmm(d.start, cur.daily.start), end: hhmm(d.end, cur.daily.end), tz,
+          untilDate: date(d.untilDate, cur.daily.untilDate),
+        },
+      };
+      if (next.daily.start === next.daily.end) return json(res, 400, { error: 'Start and end time must be different.' });
+      append(next);
+      return json(res, 200, { ...bonusNow(), now: Date.now() });
+    }
+    if (action === 'set-mult') {
+      // Fix a gift after the fact: make it count double (or back to normal).
+      if (st.result) return json(res, 409, { error: 'A winner has already been drawn, so entries are locked.' });
+      const id = String(body.id ?? '');
+      const mult = body.mult === 2 ? 2 : body.mult === 1 ? 1 : null;
+      if (!mult) return json(res, 400, { error: 'mult must be 1 or 2' });
+      const item = buildQueue(events).find((it) => it.id === id);
+      if (!item) return json(res, 404, { error: 'That gift is not in the current giveaway.' });
+      if (item.mult !== mult) append({ type: 'mult', ts, ref: id, mult });
+      const after = buildQueue(events).find((it) => it.id === id);
+      return json(res, 200, { id, mult: after.mult, why: after.why, entries: giftEntries(after.coins, after.mult) });
     }
     if (action === 'drawinfo') {
       // Everything needed to replay the on-screen reveal of the latest draw.
       if (!st.result) return json(res, 404, { error: 'No winner has been drawn yet.' });
       const w = st.result;
       const skip = new Set(w.skip ?? []);
-      const rowsThen = aggregate(events.slice(st.startIdx, st.drawIdx), EXCLUDED).filter((r) => !skip.has(r.userId));
+      const rowsThen = aggregate(events.slice(st.startIdx, st.drawIdx), EXCLUDED, st.startIdx).filter((r) => !skip.has(r.userId));
       return json(res, 200, { winner: { userId: w.userId, nickname: w.nickname, coins: w.coins, entries: w.entries }, seed: w.seed, pick: w.pick, total: w.total, pool: poolOf(rowsThen), skipped: skip.size, respin: (st.winners.length > 1), at: w.ts });
     }
     if (action === 'draw') {

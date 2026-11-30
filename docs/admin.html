@@ -48,6 +48,18 @@
   .toast[hidden] { display: none; }
   .toast.err { background: #ffe3e8; }
   .toast.ok { background: #dff5e8; }
+  .toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .toast button { flex: none; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: 800 .85rem var(--sans); cursor: pointer; }
+  .x2 { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink); background: var(--gold); font: 800 .72rem/1.5 var(--sans); letter-spacing: .02em; }
+  .hside { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .mbtn { min-width: 74px; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: 800 .78rem var(--sans); cursor: pointer; }
+  .mbtn.on { background: var(--gold); }
+  .mbtn:disabled { opacity: .5; cursor: default; }
+  .bonus-state { margin-top: 8px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; background: var(--paper); }
+  .bonus-state.on { background: var(--gold); }
+  .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 700; }
+  .switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--rose-deep); flex: none; }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 </style>
 </head>
 <body>
@@ -92,6 +104,25 @@
       <button class="btn alt" id="hMore" type="button" hidden style="width:100%;margin-top:12px">Show all</button>
     </section>
 
+    <section class="card" id="bonusCard">
+      <h2>Double entries</h2>
+      <p class="hint">LIVE Fest gifts and gifts sent during bonus time earn <b>2x entries</b> automatically. Ornaments stay the same, and a gift still needs 1,000+ coins.</p>
+      <div class="bonus-state" id="bState" role="status" aria-live="polite">Loading…</div>
+      <label class="switch"><input type="checkbox" id="bFest"> LIVE Fest gifts count double</label>
+      <label class="switch"><input type="checkbox" id="bDaily"> Daily bonus time</label>
+      <div id="bDailyWrap">
+        <div class="times">
+          <div><label for="bStart">Starts (Eastern)</label><input id="bStart" type="time"></div>
+          <div><label for="bEnd">Ends (Eastern)</label><input id="bEnd" type="time"></div>
+        </div>
+        <p class="hint" id="bLocal" style="margin-top:6px"></p>
+        <label for="bUntil">Last day</label>
+        <input id="bUntil" type="date">
+      </div>
+      <div class="actions" style="grid-template-columns:1fr"><button class="btn alt" id="bSave" type="button">Save</button></div>
+      <p class="hint" style="margin-top:10px">Missed one, or ran a Double Blast? Tap <b>Make 2x</b> on any gift in the Ornament history.</p>
+    </section>
+
     <section class="card">
       <h2>Pick the winner</h2>
       <p class="hint">Stop the giveaway first. The draw show picks the real winner on screen, with confetti, so it can be screen-recorded for Discord. One winner, weighted by entries. The reveal can be replayed, and you can respin to pick a new winner if you need to.</p>
@@ -131,6 +162,7 @@
       <input id="coins" type="number" inputmode="numeric" placeholder="e.g. 1500, or -1500 to remove">
       <label for="note">Note (optional)</label>
       <input id="note" type="text" placeholder="e.g. missed Galaxy">
+      <label class="switch"><input type="checkbox" id="adjDouble"> Counts double (LIVE Fest gift or bonus time)</label>
       <div class="actions" style="grid-template-columns:1fr"><button class="btn alt" id="adjust">Apply</button></div>
     </section>
 
@@ -209,10 +241,16 @@
   }
   $('uid').addEventListener('change', () => { $('newWrap').classList.toggle('hidden', $('uid').value !== '__new__'); if ($('uid').value === '__new__') $('newName').focus(); });
 
-  function toast(text, kind) {
+  function toast(text, kind, undo) {
     const t = $('toast');
     t.textContent = text; t.className = 'toast ' + (kind || ''); t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 6000);
+    if (undo) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Undo';
+      b.onclick = () => { t.hidden = true; undo(); };
+      t.append(b);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), undo ? 5000 : 6000);
   }
   async function run(fn) {
     try { await fn(); await refresh(); } catch (e) { toast(e.message, 'err'); }
@@ -223,6 +261,8 @@
   let histAll = false, histLoaded = false, lastHSig = '';
   const knownH = new Set(), freshH = new Set();
   const SIZE = { medium: 'Medium', large: 'Large' };
+  const WHY = { fest: '2x Fest', bonus: '2x Bonus', manual: '2x' };
+  const busyH = new Set();
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function when(ts) {
     const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
@@ -233,7 +273,7 @@
   }
   function renderHistory() {
     const q = $('hFilter').value.trim().toLowerCase();
-    const sig = q + '|' + histAll + '|' + hist.total + '|' + hist.items.map((i) => i.id).join(',');
+    const sig = q + '|' + histAll + '|' + hist.total + '|' + hist.locked + '|' + hist.items.map((i) => i.id + ':' + i.mult + ':' + (busyH.has(i.id) ? 1 : 0)).join(',');
     if (sig === lastHSig) return; // nothing changed: don't redraw under her finger
     lastHSig = sig;
     $('hSum').textContent = hist.total
@@ -241,7 +281,7 @@
       : 'No ornaments earned yet. They appear here when someone sends a single gift of 1,000+ coins.';
     const rows = q ? hist.items.filter((i) => String(i.nickname).toLowerCase().includes(q)) : hist.items;
     $('hList').innerHTML = rows.length
-      ? rows.map((i) => `<li class="hrow${freshH.has(i.id) ? ' fresh' : ''}"><div class="hinfo"><div class="hname">${esc(i.nickname)}</div><div class="hmeta"><span class="size s-${i.size}">${SIZE[i.size]}</span><span>${i.giftName ? esc(i.giftName) + ' · ' : ''}${fmt.format(i.coins)} coins${i.manual ? ' · added by hand' : ''}</span></div></div><span class="htime" data-ts="${i.ts}">${when(i.ts)}</span></li>`).join('')
+      ? rows.map((i) => `<li class="hrow${freshH.has(i.id) ? ' fresh' : ''}"><div class="hinfo"><div class="hname">${esc(i.nickname)}</div><div class="hmeta"><span class="size s-${i.size}">${SIZE[i.size]}</span>${i.mult === 2 ? `<span class="x2">${WHY[i.why] ?? '2x'}</span>` : ''}<span>${i.giftName ? esc(i.giftName) + ' · ' : ''}${fmt.format(i.coins)} coins · ${fmt.format(i.entries ?? 0)} ${i.entries === 1 ? 'entry' : 'entries'}${i.manual ? ' · added by hand' : ''}</span></div></div><div class="hside"><span class="htime" data-ts="${i.ts}">${when(i.ts)}</span>${hist.locked ? '' : `<button class="mbtn${i.mult === 2 ? ' on' : ''}" type="button" data-id="${esc(i.id)}" data-m="${i.mult === 2 ? 1 : 2}"${busyH.has(i.id) ? ' disabled' : ''} aria-label="${i.mult === 2 ? 'Make normal' : 'Make double'}: ${esc(i.nickname)}, ${fmt.format(i.coins)} coins">${i.mult === 2 ? 'Make 1x' : 'Make 2x'}</button>`}</div></li>`).join('')
       : (hist.total ? `<li class="hempty">No ornaments for “${esc(q)}”${histAll || hist.items.length >= hist.total ? '' : ' in the latest ' + fmt.format(hist.items.length) + ' (press Show all)'}.</li>` : '');
     const more = hist.total > hist.items.length;
     $('hMore').hidden = !more;
@@ -260,13 +300,89 @@
     } catch { /* keep showing the last list */ }
   }
   $('hFilter').addEventListener('input', renderHistory);
+  // Make 2x / Make 1x: fix a gift after the fact (one tap, with Undo).
+  async function setMult(id, mult, quiet) {
+    const item = hist.items.find((i) => i.id === id);
+    busyH.add(id); renderHistory();
+    try {
+      const r = await call('set-mult', { id, mult });
+      if (item) { item.mult = r.mult; item.why = r.why; item.entries = r.entries; }
+      if (!quiet && item) {
+        toast(mult === 2 ? `${item.nickname}'s ${fmt.format(item.coins)}-coin gift now counts double (${fmt.format(r.entries)} entries).`
+          : `${item.nickname}'s ${fmt.format(item.coins)}-coin gift is back to normal (${fmt.format(r.entries)} ${r.entries === 1 ? 'entry' : 'entries'}).`, 'ok',
+        () => setMult(id, mult === 2 ? 1 : 2, true).then(() => toast('Undone.', 'ok')));
+      }
+      refresh(); loadViewers();
+    } catch (e) { toast(e.message, 'err'); }
+    finally { busyH.delete(id); renderHistory(); }
+  }
+  $('hList').addEventListener('click', (ev) => {
+    const b = ev.target instanceof Element ? ev.target.closest('.mbtn') : null;
+    if (b && !b.disabled) setMult(b.dataset.id, Number(b.dataset.m));
+  });
+
+  // ---------- Double entries settings ----------
+  let bonusLoaded = false, bonusDirty = false;
+  const tFmt = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const dFmt = (ts) => new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  // "21:00" Eastern on a given day -> that moment in the viewer's own clock (for the hint).
+  function etToLocal(hhmm) {
+    if (!/^\d{2}:\d{2}$/.test(hhmm)) return '';
+    const [h, m] = hhmm.split(':').map(Number);
+    const now = new Date();
+    for (let off = 4; off <= 5; off++) { // EDT = UTC-4, EST = UTC-5: pick the one that reads back right
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h + off, m));
+      const back = d.toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      if (back === hhmm) return tFmt(d);
+    }
+    return '';
+  }
+  function bonusHint() {
+    const a = etToLocal($('bStart').value), b = etToLocal($('bEnd').value);
+    $('bLocal').textContent = a && b ? `That's ${a} – ${b} your time (${Intl.DateTimeFormat().resolvedOptions().timeZone.replace('_', ' ')}).` : '';
+  }
+  function renderBonus(b) {
+    const s = $('bState');
+    s.className = 'bonus-state' + (b.active ? ' on' : '');
+    s.textContent = b.active
+      ? `⚡ Bonus time is ON: every gift counts double${b.endsAt ? ` until ${tFmt(b.endsAt)}` : ''}.`
+      : b.nextStart ? `Next bonus time: ${dFmt(b.nextStart)} (your time).` + (b.festDouble ? ' LIVE Fest gifts always count double.' : '')
+      : (b.festDouble ? 'No bonus time scheduled. LIVE Fest gifts still count double.' : 'Double entries are off.');
+    if (!bonusDirty) {
+      $('bFest').checked = !!b.festDouble;
+      $('bDaily').checked = !!b.daily?.on;
+      $('bStart').value = b.daily?.start?.padStart(5, '0') ?? '';
+      $('bEnd').value = b.daily?.end?.padStart(5, '0') ?? '';
+      $('bUntil').value = b.daily?.untilDate ?? '';
+      $('bDailyWrap').classList.toggle('hidden', !b.daily?.on);
+      bonusHint();
+    }
+    $('adjDouble').checked = $('adjDouble').checked || (!bonusLoaded && b.active);
+    bonusLoaded = true;
+  }
+  async function loadBonus() {
+    if (document.hidden || !pw) return;
+    try { renderBonus(await call('bonus')); } catch { /* keep the last state */ }
+  }
+  for (const id of ['bFest', 'bDaily', 'bStart', 'bEnd', 'bUntil']) {
+    $(id).addEventListener('input', () => { bonusDirty = true; $('bDailyWrap').classList.toggle('hidden', !$('bDaily').checked); bonusHint(); });
+  }
+  $('bSave').onclick = async () => {
+    $('bSave').disabled = true;
+    try {
+      const b = await call('bonus-settings', { festDouble: $('bFest').checked, daily: { on: $('bDaily').checked, start: $('bStart').value, end: $('bEnd').value, untilDate: $('bUntil').value } });
+      bonusDirty = false; renderBonus(b); toast('Double entries settings saved.', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+    finally { $('bSave').disabled = false; }
+  };
   $('hMore').addEventListener('click', () => { histAll = true; loadHistory(); });
   document.addEventListener('visibilitychange', loadHistory);
 
   async function enter() {
     $('login').classList.add('hidden');
     $('panel').classList.remove('hidden');
-    await Promise.all([refresh(), loadHistory(), loadViewers()]);
+    await Promise.all([refresh(), loadHistory(), loadViewers(), loadBonus()]);
+    setInterval(loadBonus, 20000);
     setInterval(refresh, 7000);
     setInterval(loadViewers, 30000);
     setInterval(loadHistory, 10000);
@@ -305,9 +421,10 @@
     const coins = Number($('coins').value);
     if (!Number.isFinite(coins) || coins === 0) throw new Error('Enter the gift value in coins');
     if (coins < 0 && !confirm(`Remove a ${fmt.format(-coins)}-coin gift from ${nickname}?`)) return;
-    await call('adjust', { userId, nickname, coins: Math.trunc(coins), note: $('note').value });
-    $('coins').value = ''; $('note').value = ''; $('newName').value = '';
-    toast(coins > 0 ? `Added a ${fmt.format(coins)}-coin gift for ${nickname}.` : `Removed a ${fmt.format(-coins)}-coin gift from ${nickname}.`, 'ok');
+    const double = coins > 0 && $('adjDouble').checked;
+    await call('adjust', { userId, nickname, coins: Math.trunc(coins), note: $('note').value, ...(double ? { double: true } : {}) });
+    $('coins').value = ''; $('note').value = ''; $('newName').value = ''; $('adjDouble').checked = false;
+    toast(coins > 0 ? `Added a ${fmt.format(coins)}-coin gift for ${nickname}${double ? ' (counts double)' : ''}.` : `Removed a ${fmt.format(-coins)}-coin gift from ${nickname}.`, 'ok');
     loadViewers(); loadHistory();
   });
 

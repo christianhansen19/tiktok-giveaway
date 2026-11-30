@@ -182,3 +182,80 @@ test('findViewers: case-insensitive partial match, ranked viewers first, limit, 
   assert.deepEqual(findViewers(rows, 'nobody'), []);
   assert.deepEqual(findViewers(rows, '  zed ').map((r) => r.userId), ['4']);
 });
+
+// ---- Double entries (LIVE Fest gifts and bonus time) ----
+import { isFestGift, giftMult, inBonusWindow, bonusStatus, DEFAULT_BONUS } from '../server/logic.js';
+
+test('double entries: only the entries double; minimum and ornament use real coins', () => {
+  assert.equal(giftEntries(1599, 2), 2);
+  assert.equal(giftEntries(15000, 2), 30);
+  assert.equal(giftEntries(999, 2), 0, 'a 999-coin gift is still nothing, even doubled');
+  assert.equal(giftEntries(1500, 1), 1);
+  assert.deepEqual(rewards(5000), { medium: 1, large: 0 }, 'ornament unchanged');
+});
+
+test('Fest gifts are recognised by name', () => {
+  for (const n of ['LIVE FEST 26', 'FEST World', 'Fest Pop', 'LIVE Fest Grand Finale']) assert.ok(isFestGift(n), n);
+  for (const n of ['Galaxy', 'Lion', '', null, undefined]) assert.ok(!isFestGift(n), String(n));
+});
+
+const ET = (iso) => Date.parse(iso); // helper: UTC instants
+const daily = { on: true, start: '21:00', end: '22:00', tz: 'America/New_York', untilDate: '2026-12-21' };
+
+test('bonus window: 9-10 PM Eastern daily until the last day', () => {
+  assert.ok(inBonusWindow(ET('2026-12-01T02:00:00Z'), daily), '9:00 PM ET Nov 30');
+  assert.ok(inBonusWindow(ET('2026-12-01T02:59:00Z'), daily), '9:59 PM ET');
+  assert.ok(!inBonusWindow(ET('2026-12-01T03:00:00Z'), daily), '10:00 PM ET is over');
+  assert.ok(!inBonusWindow(ET('2026-12-01T01:59:00Z'), daily), '8:59 PM ET not yet');
+  assert.ok(inBonusWindow(ET('2026-12-22T02:30:00Z'), daily), 'last day still counts');
+  assert.ok(!inBonusWindow(ET('2026-12-23T02:30:00Z'), daily), 'after the last day');
+  assert.ok(!inBonusWindow(ET('2026-12-01T02:30:00Z'), { ...daily, on: false }), 'switched off');
+});
+
+test('bonus window crossing midnight belongs to the day it started', () => {
+  const late = { ...daily, start: '23:30', end: '00:30' };
+  assert.ok(inBonusWindow(ET('2026-12-22T05:15:00Z'), late), '12:15 AM Dec 22 ET = Dec 21 window');
+  assert.ok(!inBonusWindow(ET('2026-12-23T05:15:00Z'), late), '12:15 AM Dec 23 ET = Dec 22 window, past the last day');
+  assert.ok(inBonusWindow(ET('2026-12-02T04:45:00Z'), late), '11:45 PM ET');
+});
+
+test('gift multiplier: Fest or bonus = 2x, both together still 2x', () => {
+  const s = { festDouble: true, daily };
+  const inside = ET('2026-12-01T02:30:00Z'), outside = ET('2026-12-01T05:00:00Z');
+  assert.deepEqual(giftMult('Galaxy', outside, s), { mult: 1, why: null });
+  assert.deepEqual(giftMult('FEST World', outside, s), { mult: 2, why: 'fest' });
+  assert.deepEqual(giftMult('Galaxy', inside, s), { mult: 2, why: 'bonus' });
+  assert.equal(giftMult('FEST World', inside, s).mult, 2);
+  assert.deepEqual(giftMult('FEST World', outside, { ...s, festDouble: false }), { mult: 1, why: null });
+  assert.ok(DEFAULT_BONUS.festDouble && DEFAULT_BONUS.daily.start === '21:00');
+});
+
+test('bonus status gives when it ends and when the next one starts', () => {
+  const on = bonusStatus(ET('2026-12-01T02:30:00Z'), { daily });
+  assert.equal(on.active, true);
+  assert.equal(on.endsAt, ET('2026-12-01T03:00:00Z'));
+  const off = bonusStatus(ET('2026-12-01T05:00:00Z'), { daily });
+  assert.equal(off.active, false);
+  assert.equal(off.nextStart, ET('2026-12-02T02:00:00Z'));
+});
+
+test('aggregate and buildQueue use each gift\'s multiplier, and later 2x fixes', () => {
+  const events = [
+    { type: 'start' },
+    { type: 'gift', userId: 'a', nickname: 'A', coins: 1599, giftName: 'FEST Musician', mult: 2, why: 'fest' }, // 1
+    { type: 'gift', userId: 'a', nickname: 'A', coins: 3000 }, // 2
+    { type: 'gift', userId: 'b', nickname: 'B', coins: 15000, mult: 2, why: 'bonus' }, // 3
+    { type: 'mult', ref: '2', mult: 2 }, // fix gift 2 to double
+    { type: 'mult', ref: '3', mult: 1 }, // gift 3 back to normal
+  ];
+  const rows = aggregate(events);
+  assert.equal(rows.find((r) => r.userId === 'a').entries, 2 + 6);
+  assert.equal(rows.find((r) => r.userId === 'b').entries, 15);
+  const q = buildQueue(events);
+  assert.deepEqual(q.map((i) => [i.id, i.mult, i.why]), [['1', 2, 'fest'], ['2', 2, 'manual'], ['3', 1, null]]);
+  // A slice of the log (as the server passes it) lines up through the offset.
+  const sliced = aggregate([{ type: 'stop' }, ...events].slice(1), new Set(), 1);
+  assert.equal(sliced.find((r) => r.userId === 'a').entries, 2 + 3, 'offset shifts which gift the fix points at');
+  const old = aggregate([{ type: 'gift', userId: 'z', coins: 2000 }]);
+  assert.equal(old[0].entries, 2, 'gifts logged before this change stay 1x');
+});

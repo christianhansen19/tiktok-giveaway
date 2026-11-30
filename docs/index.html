@@ -112,6 +112,8 @@
     .row { grid-template-columns: 52px 1fr auto; padding: 14px 16px; }
     .rank { width: 52px; height: 52px; }
   }
+  .bonus-live { background: var(--gold); text-align: center; font-weight: 600; }
+  .bonus-live[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -131,6 +133,8 @@
     <div class="winner-name" id="winnerName"></div>
     <p class="muted" id="winnerMeta" style="margin:6px 0 0"></p>
   </section>
+
+  <section class="card bonus-live" id="bonusLive" hidden role="status" aria-live="polite">⚡ <b>Double entries live now!</b> <span id="bonusLiveMeta"></span></section>
 
   <section class="card prize">
     <div class="amt">$100</div>
@@ -177,6 +181,7 @@
     </div>
     <p class="how"><b>Entries:</b> <em class="inline">1 entry per 1,000 coins</em> of each qualifying gift, rounded down.</p>
     <p class="how"><b>Examples:</b> a 1,500-coin gift = 1 medium ornament, 1 entry. A 15,000-coin gift = 1 large ornament, 15 entries. Two 1,500-coin gifts = 2 ornaments, 2 entries. Gifts under 1,000 coins don’t count, and they never add up (two 500-coin gifts = nothing). A streak of the same gift counts as one gift at its total.</p>
+    <p class="how"><b>Double entries:</b> LIVE Fest gifts, and any qualifying gift sent during bonus time, earn <b>2x entries</b> (a 1,599-coin FEST gift = 2 entries). The gift still needs 1,000+ coins, and the ornament stays the same.</p>
     <p class="how"><b>Your odds</b> are your entries divided by everyone’s entries.</p>
   </section>
 
@@ -232,6 +237,9 @@
     $('viewers').textContent = fmt.format(d.viewers);
     $('entries').textContent = fmt.format(d.totalEntries ?? 0);
 
+    const bl = d.bonus && d.bonus.active && d.active;
+    $('bonusLive').hidden = !bl;
+    if (bl) $('bonusLiveMeta').textContent = d.bonus.endsAt ? `Every qualifying gift counts double until ${new Date(d.bonus.endsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.` : 'Every qualifying gift counts double.';
     $('winner').hidden = !d.winner;
     if (d.winner) {
       $('winnerName').textContent = d.winner.nickname;
