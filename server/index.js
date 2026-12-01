@@ -175,7 +175,7 @@ setInterval(() => { for (const res of overlayClients) { try { res.write(': ping\
 
 // ---- TikTok listener ----
 // Shared status, shown on the admin page via /health.
-const tiktok = { username: TIKTOK_USERNAME ?? null, connected: false, connectedSince: 0, lastEventAt: 0 };
+const tiktok = { username: TIKTOK_USERNAME ?? null, connected: false, connectedSince: 0, lastEventAt: 0, lastError: null, lastErrorAt: 0, signKey: !!process.env.SIGN_API_KEY };
 
 if (TIKTOK_USERNAME) {
   // Reconnect rules (polite to TikTok, but never stuck on an old stream):
@@ -205,7 +205,16 @@ if (TIKTOK_USERNAME) {
     scheduleRetry(ms);
   }
 
-  const connect = () => {
+  // Connecting uses the Euler Stream sign server, which has a DAILY limit (higher with a free
+  // SIGN_API_KEY). So while she's offline, check TikTok's own live status first (no signing)
+  // and only start a real connection once she's actually live.
+  const connect = async () => {
+    try {
+      const probe = new TikTokLiveConnection(TIKTOK_USERNAME, {});
+      if (!(await probe.fetchIsLive())) { scheduleRetry(slowDelay()); return; }
+    } catch (err) {
+      console.log(`Live check failed (${String(err?.message ?? err).slice(0, 80)}); trying a full connect`);
+    }
     const conn = new TikTokLiveConnection(TIKTOK_USERNAME, {});
     current = conn;
     const alive = () => { tiktok.lastEventAt = Date.now(); };
@@ -246,16 +255,22 @@ if (TIKTOK_USERNAME) {
       if (conn !== current) return;
       dropConnection('Disconnected mid-stream', tiktok.connected ? 10_000 : undefined);
     });
-    conn.on(ControlEvent.ERROR, (err) => console.error('TikTok error:', String(err?.message ?? err).slice(0, 160)));
+    conn.on(ControlEvent.ERROR, (err) => console.error('TikTok error:', String(err?.message ?? err?.info ?? JSON.stringify(err) ?? err).slice(0, 160)));
 
     const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('connect timed out')), CONNECT_TIMEOUT_MS));
     Promise.race([conn.connect(), timeout]).then(
       () => {
         if (conn !== current) return;
-        tiktok.connected = true; tiktok.connectedSince = Date.now(); alive();
+        tiktok.connected = true; tiktok.connectedSince = Date.now(); tiktok.lastError = null; alive();
         console.log(`Connected to @${TIKTOK_USERNAME}'s LIVE`);
       },
-      (err) => { if (conn === current) dropConnection(`Not connected (offline?): ${err?.message ?? err}`); },
+      (err) => {
+        if (conn !== current) return;
+        const msg = String(err?.message ?? err);
+        tiktok.lastError = /rate.?limit/i.test(msg) ? 'rate_limited' : msg.slice(0, 120);
+        tiktok.lastErrorAt = Date.now();
+        dropConnection(`Not connected: ${msg.split('\n')[0].slice(0, 160)}`);
+      },
     );
   };
 

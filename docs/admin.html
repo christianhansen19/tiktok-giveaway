@@ -204,6 +204,7 @@
         const h = await (await fetch(API + '/health', { cache: 'no-store' })).json();
         const t = h.tiktok, c = $('conn');
         if (!t?.username) { c.className = 'hint conn bad'; c.textContent = '⚪ The TikTok listener is turned off on the server.'; }
+        else if (!t.connected && t.lastError === 'rate_limited' && h.now - t.lastErrorAt < 10 * 60 * 1000) { c.className = 'hint conn bad'; c.textContent = `⚠️ Can't connect: the TikTok connection service's daily limit is used up${t.signKey ? '' : ' (no API key set)'}. It keeps retrying.`; }
         else if (!t.connected) { c.className = 'hint conn bad'; c.textContent = `⚪ Not connected. Waiting for @${t.username} to go live (it keeps checking automatically).`; }
         else {
           const age = Math.max(0, Math.round((h.now - t.lastEventAt) / 1000));

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Giveaway Promo</title>
+<!-- Giveaway-only promo graphic, 1080x1350. Render with ./render.sh -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Mrs+Saint+Delafield&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="promo.css">
+<style>
+  .title { font-size: 108px; }
+  .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; }
+  .tier { border: 3px solid var(--ink); border-radius: 20px; background: #fff; padding: 18px 20px; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+  .tier.lg { background: #fff7e0; }
+  .tier svg { display: block; }
+  .tier .nm { font: 400 34px/1 var(--display); text-transform: uppercase; }
+  .tier .co { margin-top: 8px; font: 800 24px/1.2 var(--sans); }
+  .tier .co small { display: block; font: 700 19px/1.3 var(--sans); color: var(--muted); margin-top: 2px; }
+
+  .ex { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
+  .ex > div { border: 3px solid var(--ink); border-radius: 18px; background: #fff; padding: 14px 10px; text-align: center; }
+  .ex .gc { font: 800 22px/1.2 var(--sans); color: var(--muted); }
+  .ex .eq { font: 400 38px/1.1 var(--display); margin-top: 4px; }
+  .ex .eq small { display: block; font: 800 18px/1.2 var(--sans); color: var(--muted); margin-top: 2px; }
+
+  .stack.fill { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 26px; margin-top: 30px; }
+  .stack.fill > * + * { margin-top: 0; }
+  .card { padding: 24px 32px; }
+  .card h2 { font-size: 42px; }
+  .lead { margin-top: 12px; }
+  .tiers, .ex { margin-top: 18px; }
+  .tier { padding: 18px 22px; }
+  .ex > div { padding: 14px 10px; }
+  .bonusline { padding: 20px 24px; font-size: 24px; }
+  .rules.cols { grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .bonusline { padding: 16px 24px; border: 3px solid var(--ink); border-radius: 18px; background: var(--gold); box-shadow: 5px 5px 0 var(--ink); font: 700 23px/1.35 var(--sans); text-align: center; }
+  .bonusline b { font-weight: 900; }
+  .odds { margin-top: 14px; font: 600 22px/1.4 var(--sans); color: var(--muted); }
+  .odds b { color: var(--ink); }
+  /* bigger content so the cards fill the page under the compact header */
+  .stack.fill { justify-content: space-evenly; gap: 28px; margin-top: 30px; }
+  .card { padding: 28px 34px; }
+  .card h2 { font-size: 46px; }
+  .lead { font-size: 25px; margin-top: 12px; white-space: nowrap; }
+  .tiers, .ex { margin-top: 22px; gap: 20px; }
+  .tier { padding: 22px 24px; gap: 20px; }
+  .tier .nm { font-size: 38px; }
+  .tier .co { font-size: 26px; margin-top: 8px; white-space: nowrap; }
+  .tier .co small { font-size: 20px; }
+  .ex > div { padding: 18px 10px; }
+  .ex .gc { font-size: 23px; }
+  .ex .eq { font-size: 42px; margin-top: 4px; white-space: nowrap; }
+  .ex .eq small { font-size: 19px; }
+  .bonusline { font-size: 24px; padding: 22px 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="script">olivia the og</p>
+      <h1 class="title">Giveaway</h1>
+    </div>
+    <div class="orn" aria-hidden="true">
+      <span class="loop"></span><span class="cap"></span>
+      <div class="ball"><img src="olivia.webp" alt=""></div>
+      <span class="tag">$100 gift card!</span>
+    </div>
+  </header>
+
+  <div class="stack fill">
+    <section class="card">
+      <h2>Earn an ornament</h2>
+      <p class="lead"><b>One gift of 1,000+ coins</b> = Olivia writes your name on an ornament.</p>
+      <div class="tiers">
+        <div class="tier">
+          <svg width="64" height="76" viewBox="0 0 24 28" aria-hidden="true"><rect x="9" y="1" width="6" height="4" rx="1" fill="#e8b84a" stroke="#14090f" stroke-width="1.4"/><circle cx="12" cy="17" r="9" fill="#d9a8bf" stroke="#14090f" stroke-width="1.6"/><circle cx="8.5" cy="13.5" r="2.2" fill="#fff"/></svg>
+          <div><div class="nm">Medium</div><div class="co">1,000 – 9,999 coins<small>in one gift</small></div></div>
+        </div>
+        <div class="tier lg">
+          <svg width="84" height="98" viewBox="0 0 24 28" aria-hidden="true"><rect x="9" y="1" width="6" height="4" rx="1" fill="#e8b84a" stroke="#14090f" stroke-width="1.2"/><circle cx="12" cy="17" r="9" fill="#b5547f" stroke="#14090f" stroke-width="1.3"/><circle cx="8.5" cy="13.5" r="2.2" fill="#fff"/></svg>
+          <div><div class="nm">Large</div><div class="co">10,000+ coins<small>in one gift</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Win the $100 gift card</h2>
+      <p class="lead">Every ornament gift earns <b>1 entry per 1,000 coins</b>. One winner.</p>
+      <div class="ex">
+        <div><div class="gc">1,500-coin gift</div><div class="eq">1 entry<small>Medium ornament</small></div></div>
+        <div><div class="gc">5,000-coin gift</div><div class="eq">5 entries<small>Medium ornament</small></div></div>
+        <div><div class="gc">15,000-coin gift</div><div class="eq">15 entries<small>Large ornament</small></div></div>
+      </div>
+    </section>
+
+    <p class="bonusline">⚡ <b>Through Dec 21:</b> LIVE Fest gifts and gifts sent 8–9 PM CT earn <b>2x entries</b></p>
+  </div>
+
+
+</div>
+</body>
+</html>
