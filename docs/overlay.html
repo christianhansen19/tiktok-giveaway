@@ -37,18 +37,18 @@
     font-size: calc(16px * var(--scale)); overflow: hidden;
   }
   .card.large { background: var(--gold); }
-  .orn { width: calc(84px * var(--scale)); height: auto; overflow: visible; }
-  .large .orn { width: calc(104px * var(--scale)); }
+  .orn { width: calc(104px * var(--scale)); height: auto; overflow: visible; }
+  .large .orn { width: calc(124px * var(--scale)); }
   .orn .fill { fill: var(--rose-deep); stroke: var(--ink); stroke-width: 1.5; }
   .orn .cap { fill: var(--gold); stroke: var(--ink); stroke-width: 1.5; }
   .large .orn .cap { fill: var(--paper); }
   .orn .shine { fill: #fff; opacity: .45; }
   .txt { min-width: 0; }
-  .ty { font-family: var(--script); font-size: 2.6em; line-height: .8; }
-  .name { font: 400 2.1em/1.08 var(--display); margin: .12em 0 .18em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  .gift { font-weight: 700; color: var(--muted); font-size: 1.05em; }
+  .ty { font-family: var(--script); font-size: 3.3em; line-height: .8; }
+  .name { font: 400 2.7em/1.08 var(--display); margin: .1em 0 .14em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .gift { font-weight: 800; color: var(--muted); font-size: 1.45em; line-height: 1.25; }
   .large .gift { color: var(--ink); }
-  .chips { display: flex; flex-wrap: wrap; gap: .45em; margin-top: .6em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45em; margin-top: .5em; font-size: 1.3em; }
   .chip { padding: .28em .8em; border: .15em solid var(--ink); border-radius: 999px; font-weight: 800; background: var(--blush); }
   .chip.dark { background: var(--ink); color: #fff; }
   .large .chip { background: var(--paper); }
@@ -165,7 +165,7 @@
         <div class="ty">thank you</div>
         <div class="name">${esc(p.nickname)}</div>
         <div class="gift">${gift}</div>
-        <div class="chips"><span class="chip">${large ? 'Large' : 'Medium'} ornament</span><span class="chip dark">+${fmt.format(p.entriesGained)} ${p.entriesGained === 1 ? 'entry' : 'entries'}</span>${p.mult === 2 ? `<span class="chip gold">${p.why === 'fest' ? '2x Fest bonus' : p.why === 'bonus' ? '2x bonus time' : '2x entries'}</span>` : ''}</div>
+        ${p.mult === 2 ? `<div class="chips"><span class="chip gold">${p.why === 'fest' ? '2x Fest bonus' : p.why === 'bonus' ? '2x bonus time' : '2x entries'}</span></div>` : ''}
       </div>
       <div class="timer" id="timer"></div>
     </div>`;
