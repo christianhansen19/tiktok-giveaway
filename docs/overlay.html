@@ -77,17 +77,16 @@
   /* resting card: shown whenever no gift popup is on screen */
   .idle-card {
     display: grid; grid-template-columns: auto 1fr; gap: calc(14px * var(--scale)); align-items: center;
-    padding: calc(14px * var(--scale)) calc(20px * var(--scale));
-    background: var(--paper); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(20px * var(--scale));
-    box-shadow: calc(5px * var(--scale)) calc(5px * var(--scale)) 0 var(--ink);
+    padding: calc(18px * var(--scale)) calc(24px * var(--scale));
+    background: var(--paper); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(22px * var(--scale));
+    box-shadow: calc(7px * var(--scale)) calc(7px * var(--scale)) 0 var(--ink);
     font-size: calc(16px * var(--scale));
   }
-  .idle-card .orn { width: calc(58px * var(--scale)); animation: sway 3.2s ease-in-out infinite; transform-origin: 50% 8%; }
+  .idle-card .orn { width: calc(76px * var(--scale)); animation: sway 3.2s ease-in-out infinite; transform-origin: 50% 8%; }
   @keyframes sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
-  .idle-big { font: 400 1.75em/1.05 var(--display); }
-  .idle-big em { font-style: normal; color: var(--rose-deep); }
-  .idle-small { margin-top: .3em; font-weight: 700; color: var(--muted); font-size: .95em; }
-  .idle-bonus { display: inline-block; margin-top: .4em; padding: .15em .7em; border: calc(2px * var(--scale)) solid var(--ink); border-radius: 999px; background: var(--gold, #e8b84a); font: 800 .85em/1.4 var(--sans); animation: glow 1.6s ease-in-out infinite; }
+  .idle-big { font: 400 2.4em/1.05 var(--display); }
+  .idle-line { margin-top: .15em; font: 800 1.45em/1.2 var(--sans); color: var(--ink); }
+  .idle-bonus { display: inline-block; margin-top: .45em; padding: .2em .8em; border: calc(2.5px * var(--scale)) solid var(--ink); border-radius: 999px; background: var(--gold, #e8b84a); font: 800 1.1em/1.4 var(--sans); animation: glow 1.6s ease-in-out infinite; }
   .idle-bonus[hidden] { display: none; }
   @keyframes glow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
   .chip.gold { background: var(--gold, #e8b84a); color: var(--ink); }
@@ -105,7 +104,8 @@
   <div class="idle-card">
     <svg class="orn" viewBox="0 0 24 28" aria-hidden="true"><rect class="cap" x="9" y="1" width="6" height="4" rx="1"/><circle class="fill" cx="12" cy="17" r="9"/><circle class="shine" cx="8.5" cy="13.5" r="2.2"/></svg>
     <div>
-      <div class="idle-big">1,000+ coins = <em>your name on an ornament</em></div>
+      <div class="idle-big">1,000+ coins</div>
+      <div class="idle-line">= your name on an ornament</div>
       <div class="idle-bonus" id="idleBonus" hidden>⚡ Double entries right now!</div>
     </div>
   </div>
