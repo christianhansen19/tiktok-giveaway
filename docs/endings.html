@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ending Overlay</title>
+<!-- OBS Browser Source: every new follower gets a random GTA 6 ending card with their name.
+     The tracker server picks the ending (5/10/15/20/25/25%) and pushes it here.
+     Options: ?scale=1.2  ?pos=center|top|bottom  ?hold=6 (seconds)  ?test (cycles all six cards)  ?debug -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --scale: 1; --glow: #ffd34d; --ink: #0b0612; }
+  html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; }
+  [hidden] { display: none !important; }
+
+  .stage { position: fixed; left: 50%; width: calc(460px * var(--scale)); margin-left: calc(-230px * var(--scale)); display: flex; flex-direction: column; align-items: center; }
+  .stage.center { top: 50%; transform: translateY(-50%); }
+  .stage.top { top: calc(40px * var(--scale)); }
+  .stage.bottom { bottom: calc(40px * var(--scale)); }
+
+  /* name banner above the card */
+  .who { text-align: center; margin-bottom: calc(14px * var(--scale)); max-width: 100%; }
+  .kicker { display: inline-block; padding: calc(4px * var(--scale)) calc(14px * var(--scale)); border-radius: 999px; background: var(--ink); border: calc(3px * var(--scale)) solid var(--glow);
+    color: var(--glow); font: 900 calc(18px * var(--scale))/1.2 "Inter", sans-serif; letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 0 calc(16px * var(--scale)) var(--glow); }
+  .name { margin-top: calc(8px * var(--scale)); font: 400 calc(62px * var(--scale))/1 "Anton", "Impact", sans-serif; text-transform: uppercase; color: #fff;
+    -webkit-text-stroke: calc(3px * var(--scale)) var(--ink); paint-order: stroke fill;
+    text-shadow: 0 0 calc(18px * var(--scale)) var(--glow), calc(4px * var(--scale)) calc(4px * var(--scale)) 0 var(--ink);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+  .card { position: relative; width: calc(420px * var(--scale)); aspect-ratio: 1; border-radius: calc(26px * var(--scale)); }
+  .card img { display: block; width: 100%; height: 100%; border-radius: inherit; box-shadow: 0 0 calc(40px * var(--scale)) var(--glow), 0 calc(10px * var(--scale)) calc(30px * var(--scale)) rgba(0,0,0,.5); }
+  /* light rays behind the card for legendary and epic */
+  .rays { position: absolute; inset: -45%; z-index: -1; border-radius: 50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--glow) 55%, transparent) 0 8deg, transparent 8deg 20deg);
+    -webkit-mask: radial-gradient(closest-side, #000 35%, transparent 100%); mask: radial-gradient(closest-side, #000 35%, transparent 100%); }
+  .legendary .rays, .epic .rays { opacity: 1; animation: spin 14s linear infinite; }
+  .epic .rays { opacity: .6; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .timer { margin-top: calc(14px * var(--scale)); width: calc(300px * var(--scale)); height: calc(6px * var(--scale)); border-radius: 99px; background: var(--glow); transform-origin: left; box-shadow: 0 0 calc(10px * var(--scale)) var(--glow); }
+  .timer.run { animation: drain linear both; }
+  @keyframes drain { to { transform: scaleX(0); } }
+
+  /* motion: name drops in, card flips in from its back */
+  .stage.in .who { animation: drop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .stage.in .card { animation: flip .9s cubic-bezier(.2, 1.3, .4, 1) .15s both; }
+  .stage.in.legendary .card { animation: flip 1.2s cubic-bezier(.2, 1.3, .4, 1) .15s both, pulse 1.6s ease-in-out 1.4s infinite; }
+  .stage.out { animation: leave .45s ease-in both; }
+  @keyframes drop { from { transform: translateY(calc(-40px * var(--scale))) scale(.8); opacity: 0; } }
+  @keyframes flip { from { transform: perspective(900px) rotateY(-180deg) scale(.5); opacity: 0; } 40% { opacity: 1; } }
+  @keyframes pulse { 50% { transform: scale(1.035); } }
+  @keyframes leave { to { transform: translateY(calc(30px * var(--scale))) scale(.85); opacity: 0; } }
+  .stage.center.out { animation-name: leaveC; }
+  @keyframes leaveC { from { transform: translateY(-50%); } to { transform: translateY(-50%) scale(.85); opacity: 0; } }
+  .flash { position: fixed; inset: 0; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 70%, #fff) 0, transparent 70%); opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash 1s ease-out both; }
+  @keyframes flash { 15% { opacity: .85; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .stage.in .who, .stage.in .card, .stage.in.legendary .card { animation: fade .3s both !important; }
+    .rays { animation: none !important; } .flash.go { animation: none; }
+    @keyframes fade { from { opacity: 0; } }
+  }
+  .debug { position: fixed; left: 8px; top: 8px; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.8); color: #fff; font: 700 12px sans-serif; }
+</style>
+</head>
+<body>
+<div class="flash" id="flash"></div>
+<div class="stage" id="stage" hidden aria-live="polite"></div>
+<div class="debug" id="debug" hidden></div>
+<script>
+  const API = 'https://giveaway-api-production-d2ee64f6.up.railway.app';
+  const params = new URLSearchParams(location.search);
+  const POS = ['center', 'top', 'bottom'].includes(params.get('pos')) ? params.get('pos') : 'center';
+  const SCALE = Math.min(Math.max(Number(params.get('scale')) || 1, 0.4), 3);
+  const HOLD = Math.min(Math.max(Number(params.get('hold')) || 6, 2), 30) * 1000;
+  const TEST = params.has('test');
+  const DEBUG = params.has('debug');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.documentElement.style.setProperty('--scale', SCALE);
+
+  // Glow color per ending, matched to each card's neon.
+  const ENDINGS = {
+    'escaped-together': { tier: 'legendary', img: '1-legendary-escape-together.png', glow: '#ffd34d', label: 'Legendary ending!' },
+    'jason-caught': { tier: 'epic', img: '2-epic-lucia-escapes-jason-caught.png', glow: '#ff5bd1', label: 'Epic ending' },
+    'jason-dies': { tier: 'rare', img: '3-rare-jason-dies-saving-lucia.png', glow: '#3ee6ff', label: 'Rare ending' },
+    'shootout': { tier: 'uncommon', img: '4-uncommon-both-die-in-shootout.png', glow: '#ff5a6e', label: 'Uncommon ending' },
+    'captured': { tier: 'common', img: '5-common-captured-and-killed.png', glow: '#8ea2ff', label: 'New follower' },
+    'executed': { tier: 'common', img: '6-common-executed.png', glow: '#7dff9a', label: 'New follower' },
+  };
+  // Rarer endings stay up a little longer.
+  const EXTRA = { legendary: 3000, epic: 1500 };
+  // Preload every card so the first popup never shows a blank square.
+  for (const e of Object.values(ENDINGS)) { const i = new Image(); i.src = `endings/${e.img}`; }
+
+  const queue = [];
+  const seen = new Set();
+  let showing = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function enqueue(p) {
+    if (!p || !ENDINGS[p.ending] || seen.has(p.id)) return;
+    seen.add(p.id);
+    queue.push(p);
+    if (!showing) next();
+  }
+  async function next() {
+    const p = queue.shift();
+    if (!p) { showing = false; return; }
+    showing = true;
+    const e = ENDINGS[p.ending];
+    const stage = $('stage');
+    stage.style.setProperty('--glow', e.glow);
+    $('flash').style.setProperty('--glow', e.glow);
+    stage.className = `stage ${POS} ${e.tier}`;
+    stage.innerHTML = `
+      <div class="who"><span class="kicker">${p.kind === 'test' ? 'Test · ' : ''}${esc(e.label)}</span><div class="name">${esc(p.nickname)}</div></div>
+      <div class="card"><div class="rays"></div><img src="endings/${e.img}" alt=""></div>
+      <div class="timer" id="timer"></div>`;
+    stage.hidden = false;
+    void stage.offsetWidth;
+    stage.classList.add('in');
+    if (e.tier === 'legendary' || e.tier === 'epic') {
+      const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    }
+    // Speed up when a wave of follows is waiting, so nobody waits minutes for their card.
+    const hold = queue.length >= 3 ? Math.min(HOLD, 3500) : HOLD + (EXTRA[e.tier] ?? 0);
+    const t = $('timer'); t.style.animationDuration = `${hold}ms`; t.classList.add('run');
+    await sleep(hold + 400);
+    stage.classList.remove('in'); stage.classList.add('out');
+    await sleep(450);
+    stage.hidden = true;
+    next();
+  }
+
+  let lastTs = Date.now(); // never replay a backlog on first load
+  function status(t) { if (DEBUG) { $('debug').hidden = false; $('debug').textContent = t; } }
+  async function catchUp() {
+    try {
+      const r = await (await fetch(`${API}/overlay/recent?since=${lastTs}`, { cache: 'no-store' })).json();
+      for (const p of r.endings ?? []) { lastTs = Math.max(lastTs, p.ts); enqueue(p); }
+    } catch {}
+  }
+  function connect() {
+    const es = new EventSource(`${API}/overlay/stream`);
+    es.addEventListener('open', () => { status('connected'); catchUp(); });
+    es.addEventListener('ending', (ev) => { try { const p = JSON.parse(ev.data); lastTs = Math.max(lastTs, p.ts); enqueue(p); } catch {} });
+    es.addEventListener('error', () => status('reconnecting…'));
+  }
+
+  if (TEST) {
+    // Cycles every card, rarest first, so it can be positioned in OBS without anyone following.
+    const ids = Object.keys(ENDINGS);
+    const names = ['Test Follower', 'vice_city_fan', 'Lucia Stan ✨', 'leonida_local', 'Jason Mains', 'a_very_long_username_here_2026'];
+    let n = 0;
+    const fire = () => { enqueue({ kind: 'test', id: `test-${n}`, ts: Date.now(), nickname: names[n % names.length], ending: ids[n % ids.length] }); n++; };
+    fire(); setInterval(() => { if (!showing) fire(); }, 1500);
+  } else {
+    connect();
+  }
+</script>
+</body>
+</html>

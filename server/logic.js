@@ -270,3 +270,21 @@ export function buildQueue(events) {
   }
   return items.map((it) => ({ ...it, done: isDone(it.id) }));
 }
+
+// ---- GTA 6 "your ending" follow popups ----
+// Each new follower gets one random ending. Weights are out of 20 (5/10/15/20/25/25%).
+export const ENDINGS = [
+  { id: 'escaped-together', tier: 'legendary', title: 'Escaped Together', weight: 1, img: '1-legendary-escape-together.png' },
+  { id: 'jason-caught', tier: 'epic', title: 'Jason Caught', weight: 2, img: '2-epic-lucia-escapes-jason-caught.png' },
+  { id: 'jason-dies', tier: 'rare', title: 'Jason Dies', weight: 3, img: '3-rare-jason-dies-saving-lucia.png' },
+  { id: 'shootout', tier: 'uncommon', title: 'Shootout', weight: 4, img: '4-uncommon-both-die-in-shootout.png' },
+  { id: 'captured', tier: 'common', title: 'Captured', weight: 5, img: '5-common-captured-and-killed.png' },
+  { id: 'executed', tier: 'common', title: 'Executed', weight: 5, img: '6-common-executed.png' },
+];
+const ENDING_TOTAL = ENDINGS.reduce((s, e) => s + e.weight, 0);
+// rand() returns [0, 1); pass a seeded one in tests.
+export function pickEnding(rand = Math.random) {
+  let r = Math.floor(rand() * ENDING_TOTAL);
+  for (const e of ENDINGS) { if (r < e.weight) return e; r -= e.weight; }
+  return ENDINGS[ENDINGS.length - 1];
+}

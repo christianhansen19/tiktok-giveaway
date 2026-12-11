@@ -30,6 +30,7 @@ async function openStream() {
   const ctl = new AbortController();
   const res = await fetch(`${base}/overlay/stream`, { signal: ctl.signal });
   const popups = [];
+  const endings = [];
   let buf = '';
   const reader = res.body.getReader();
   (async () => {
@@ -43,12 +44,13 @@ async function openStream() {
           const frame = buf.slice(0, i); buf = buf.slice(i + 2);
           const data = frame.split('\n').find((l) => l.startsWith('data: '));
           if (data && frame.includes('event: popup')) popups.push(JSON.parse(data.slice(6)));
+          if (data && frame.includes('event: ending')) endings.push(JSON.parse(data.slice(6)));
         }
       }
     } catch {}
   })();
   return {
-    res, popups, close: () => ctl.abort(),
+    res, popups, endings, close: () => ctl.abort(),
     async waitFor(n, ms = 2000) {
       const t0 = Date.now();
       while (popups.length < n && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 25));
@@ -118,5 +120,20 @@ test('OBS overlay stream', async (t) => {
     assert.equal(got[2].size, 'large');
     const board = await (await fetch(`${base}/leaderboard`)).json();
     assert.ok(!board.board.some((x) => x.nickname === 'Test Viewer'), 'test popups never touch the giveaway');
+  });
+
+  await t.test('test ending goes out as an ending event, not a gift popup', async () => {
+    assert.equal((await admin('test-ending', {}, 'wrong')).status, 401);
+    const before = s.popups.length;
+    const r = await (await admin('test-ending', { ending: 'escaped-together' })).json();
+    assert.equal(r.ending, 'Escaped Together');
+    const t0 = Date.now();
+    while (!s.endings.length && Date.now() - t0 < 2000) await new Promise((res) => setTimeout(res, 25));
+    assert.equal(s.endings[0].ending, 'escaped-together');
+    assert.equal(s.endings[0].tier, 'legendary');
+    assert.equal(s.endings[0].kind, 'test');
+    assert.equal(s.popups.length, before, 'gift overlay gets nothing');
+    const recent = await (await fetch(`${base}/overlay/recent?since=0`)).json();
+    assert.equal(recent.endings.length, 1);
   });
 });

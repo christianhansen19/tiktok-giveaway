@@ -1,9 +1,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
-import { aggregate, bonusStatus, buildQueue, DEFAULT_BONUS, draw, findViewers, giftEntries, giftMult, giftToEvent, rewards } from './logic.js';
+import { aggregate, bonusStatus, ENDINGS, pickEnding, buildQueue, DEFAULT_BONUS, draw, findViewers, giftEntries, giftMult, giftToEvent, rewards } from './logic.js';
 
 const TIKTOK_USERNAME = process.env.TIKTOK_USERNAME; // streamer's @handle, no "@"
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN; // required for admin endpoints
@@ -170,6 +170,34 @@ function notifyOverlay(e, kind) {
   const p = popupFor(e, kind);
   if (p) broadcast(p);
 }
+// ---- GTA 6 ending popups: every new follower gets a random ending (docs/endings.html) ----
+// Sent on the same overlay stream as 'ending' events (the gift overlay ignores them).
+// One ending per viewer every 12 hours, so unfollow/refollow can't farm rerolls.
+const recentEndings = [];
+const endingGiven = new Map(); // userId -> ts
+const REROLL_MS = 12 * 60 * 60 * 1000;
+function sendEnding(nickname, ending, kind) {
+  const p = { kind, ts: Date.now(), id: `e${Date.now()}-${++popupSeq}`, nickname, ending: ending.id, tier: ending.tier, title: ending.title, img: ending.img };
+  recentEndings.push(p);
+  while (recentEndings.length && recentEndings[0].ts < Date.now() - RECENT_MS) recentEndings.shift();
+  const frame = `event: ending\ndata: ${JSON.stringify(p)}\n\n`;
+  for (const res of overlayClients) { try { res.write(frame); } catch { overlayClients.delete(res); } }
+  return p;
+}
+function onFollow(data) {
+  const userId = String(data?.user?.userId ?? data?.user?.uniqueId ?? data?.userId ?? data?.uniqueId ?? '');
+  const nickname = String(data?.user?.nickname ?? data?.nickname ?? data?.user?.uniqueId ?? data?.uniqueId ?? 'New follower').slice(0, 60);
+  const now = Date.now();
+  if (userId) {
+    if (now - (endingGiven.get(userId) ?? 0) < REROLL_MS) return null;
+    endingGiven.set(userId, now);
+    if (endingGiven.size > 5000) for (const [k, t] of endingGiven) if (now - t >= REROLL_MS) endingGiven.delete(k);
+  }
+  const ending = pickEnding(() => randomInt(0, 2 ** 32) / 2 ** 32);
+  console.log(`FOLLOW ${nickname} -> ${ending.title} (${ending.tier})`);
+  return sendEnding(nickname, ending, 'follow');
+}
+
 // Keep idle connections alive through Railway's proxy.
 setInterval(() => { for (const res of overlayClients) { try { res.write(': ping\n\n'); } catch { overlayClients.delete(res); } } }, 20_000);
 
@@ -250,6 +278,7 @@ if (TIKTOK_USERNAME) {
       notifyOverlay(e, 'gift');
       console.log(`+${e.coins} coins from ${e.nickname} (${e.giftName})${e.mult === 2 ? ` x2 ${e.why}` : ''}`);
     });
+    conn.on(WebcastEvent.FOLLOW, (data) => { if (conn !== current) return; alive(); try { onFollow(data); } catch (err) { console.error('follow handler', err); } });
     conn.on(WebcastEvent.STREAM_END, () => { if (conn === current) dropConnection('Stream ended'); });
     conn.on(ControlEvent.DISCONNECTED, () => {
       if (conn !== current) return;
@@ -326,7 +355,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/overlay/recent') {
     const since = Number(url.searchParams.get('since') ?? 0);
     const cutoff = Date.now() - RECENT_MS;
-    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), bonus: publicBonus(), now: Date.now() });
+    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), endings: recentEndings.filter((p) => p.ts > since && p.ts >= cutoff), bonus: publicBonus(), now: Date.now() });
   }
   if (req.method === 'GET' && url.pathname === '/leaderboard') return json(res, 200, snapshot());
   if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, tiktok, now: Date.now() });
@@ -355,6 +384,12 @@ async function handle(req, res) {
       const coins = large ? 15000 : 1500;
       broadcast({ kind: 'test', ts: Date.now(), nickname: 'Test Viewer', coins, giftName: large ? 'Test Lion' : 'Test Galaxy', size: large ? 'large' : 'medium', entriesGained: giftEntries(coins), totalEntries: giftEntries(coins), rank: 1 });
       return json(res, 200, { ok: true, overlays: overlayClients.size });
+    }
+    if (action === 'test-ending') {
+      // Fake follower for positioning the endings overlay in OBS. Picks randomly unless an ending id is given.
+      const ending = ENDINGS.find((x) => x.id === body.ending) ?? pickEnding();
+      sendEnding('Test Follower', ending, 'test');
+      return json(res, 200, { ok: true, ending: ending.title, overlays: overlayClients.size });
     }
     if (action === 'history') return json(res, 200, historySnapshot(body.all === true));
     if (action === 'viewers') {

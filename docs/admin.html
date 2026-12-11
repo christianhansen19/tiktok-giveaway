@@ -148,6 +148,9 @@
       <div style="display:flex;gap:8px"><input id="obsUrl" type="text" readonly><button class="btn alt" id="obsCopy" type="button" style="flex:none">Copy</button></div>
       <div class="actions"><button class="btn alt" id="testMed" type="button">Test popup: medium</button><button class="btn alt" id="testLarge" type="button">Test popup: large</button></div>
       <p class="hint" id="obsStatus" style="margin-top:10px">Test popups show in OBS with a TEST tag and never touch the giveaway.</p>
+      <label>GTA 6 ending overlay (every new follower gets a random ending)</label>
+      <div style="display:flex;gap:8px"><input id="endUrl" type="text" readonly><button class="btn alt" id="endCopy" type="button" style="flex:none">Copy</button></div>
+      <div class="actions"><button class="btn alt" id="testEnding" type="button">Test ending popup</button></div>
     </section>
 
     <section class="card">
@@ -460,6 +463,17 @@
   }
   $('testMed').addEventListener('click', () => testPopup('medium'));
   $('testLarge').addEventListener('click', () => testPopup('large'));
+  $('endUrl').value = new URL('endings.html', location.href).href;
+  $('endCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('endUrl').value); toast('Ending overlay URL copied.', 'ok'); }
+    catch { $('endUrl').select(); toast('Select the URL and copy it.', ''); }
+  });
+  $('testEnding').addEventListener('click', async () => {
+    try {
+      const r = await call('test-ending', {});
+      $('obsStatus').textContent = r.overlays ? `Sent a test "${r.ending}" ending. Check OBS.` : 'Sent, but no overlay is open right now.';
+    } catch (e) { toast(e.message, 'err'); }
+  });
 
   if (pw) enter();
 </script>

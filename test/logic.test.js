@@ -259,3 +259,14 @@ test('aggregate and buildQueue use each gift\'s multiplier, and later 2x fixes',
   const old = aggregate([{ type: 'gift', userId: 'z', coins: 2000 }]);
   assert.equal(old[0].entries, 2, 'gifts logged before this change stay 1x');
 });
+
+test('pickEnding follows the 1/2/3/4/5/5 out of 20 odds', async () => {
+  const { pickEnding, ENDINGS } = await import('../server/logic.js');
+  assert.equal(ENDINGS.reduce((s, e) => s + e.weight, 0), 20);
+  // Walk every slot of the 20 exactly once: counts must equal the weights.
+  const counts = {};
+  for (let i = 0; i < 20; i++) { const e = pickEnding(() => (i + 0.5) / 20); counts[e.id] = (counts[e.id] ?? 0) + 1; }
+  for (const e of ENDINGS) assert.equal(counts[e.id], e.weight, e.id);
+  assert.equal(pickEnding(() => 0).id, 'escaped-together');
+  assert.equal(pickEnding(() => 0.999999).id, 'executed');
+});
