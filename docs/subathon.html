@@ -7,7 +7,7 @@
 <title>Subathon Timer</title>
 <!-- OBS Browser Source (1920x1080, transparent). TikTok coins and Twitch subs/bits add time.
      Options: ?pos=top-right|top-left|bottom-right|bottom-left|center  ?scale=1.2  ?hold=5 (seconds)
-              ?test (sample adds, no server)  ?state=paused|ended|idle (with ?test)  ?api=<url>  ?debug -->
+              ?test (sample gifts: clock jumps, no card)  ?state=paused|ended|idle (with ?test)  ?api=<url>  ?debug -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Mrs+Saint+Delafield&family=Shrikhand&display=swap" rel="stylesheet">
@@ -163,6 +163,8 @@
   function enqueue(p) {
     if (!p || seen.has(p.id)) return;
     seen.add(p.id);
+    // gifts (TikTok, Twitch) show no card: the clock just jumps. Only an add Olivia announces from the control page pops up.
+    if (p.platform !== 'manual') { if (p.ms > 0) bump(); return; }
     queue.push(p);
     if (!showing) next();
   }
