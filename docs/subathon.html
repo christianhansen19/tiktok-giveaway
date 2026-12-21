@@ -38,12 +38,17 @@
   .center .timer { text-align: center; }
   .clock { display: inline-block; font: 400 7em/1.15 var(--display); color: var(--paper); white-space: nowrap;
     -webkit-text-stroke: calc(7px * var(--scale)) var(--ink); paint-order: stroke fill;
-    /* hard sticker shadow, then a soft dark halo so it holds up on light, dark and busy scenes */
-    text-shadow: calc(6px * var(--scale)) calc(6px * var(--scale)) 0 var(--ink),
-      0 0 calc(14px * var(--scale)) rgb(20 9 15 / .55), 0 0 calc(34px * var(--scale)) rgb(20 9 15 / .35); }
+    /* shadows go on the whole clock (filter), not each digit, so one digit's shadow never lands on the next.
+       hard sticker shadow, then a soft dark halo so it holds up on light, dark and busy scenes */
+    filter: drop-shadow(calc(6px * var(--scale)) calc(6px * var(--scale)) 0 var(--ink))
+      drop-shadow(0 0 calc(12px * var(--scale)) rgb(20 9 15 / .5)); }
   /* fixed-width digits so the clock never wobbles as it ticks */
   .clock .d { display: inline-block; width: .74em; text-align: center; }
   .clock .c { display: inline-block; width: .32em; text-align: center; }
+  /* every outline is drawn on a layer behind every fill, so a digit's outline never cuts into its neighbour */
+  .clock { position: relative; }
+  .clock .back { color: var(--ink); }
+  .clock .front { position: absolute; left: 0; top: 0; -webkit-text-stroke: 0; }
   .clock.pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
   @keyframes pop { 35% { transform: scale(1.08) rotate(-1.5deg); } }
   .timer.paused .clock { color: var(--rose-r); }
@@ -52,17 +57,12 @@
   /* ---- time-added popup ---- */
   .slot { position: relative; }
   .pop-card {
-    position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; gap: calc(16px * var(--scale)); align-items: center;
+    position: relative; overflow: hidden; display: block;
     padding: calc(16px * var(--scale)) calc(22px * var(--scale)) calc(20px * var(--scale));
     background: var(--paper); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(22px * var(--scale));
     box-shadow: calc(6px * var(--scale)) calc(6px * var(--scale)) 0 var(--ink);
   }
   .pop-card.big { background: var(--gold); }
-  .orn { width: calc(78px * var(--scale)); height: auto; overflow: visible; }
-  .orn .fill { fill: var(--rose-deep); stroke: var(--ink); stroke-width: 1.5; }
-  .orn .cap { fill: var(--gold); stroke: var(--ink); stroke-width: 1.5; }
-  .big .orn .cap { fill: var(--paper); }
-  .orn .shine { fill: #fff; opacity: .45; }
   .ptxt { min-width: 0; }
   .pname { font: 400 2.1em/1.08 var(--display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .pline { display: flex; flex-wrap: wrap; align-items: center; gap: .45em; margin-top: .35em; font: 800 1.3em/1.25 var(--sans); }
@@ -126,7 +126,8 @@
     const p = (n) => String(n).padStart(2, '0');
     return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
   }
-  const clockHTML = (txt) => txt.split('').map((ch) => ch === ':' ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join('');
+  const digits = (txt) => txt.split('').map((ch) => ch === ':' ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join('');
+  const clockHTML = (txt) => `<span class="back" aria-hidden="true">${digits(txt)}</span><span class="front">${digits(txt)}</span>`;
 
   // ---------- timer state (from the server) ----------
   let st = { status: 'idle', endsAt: null, remainingMs: 0, rates: null };
@@ -159,7 +160,6 @@
   const seen = new Set();
   let showing = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ornSvg = '<svg class="orn" viewBox="0 0 24 28" aria-hidden="true"><rect class="cap" x="9" y="1" width="6" height="4" rx="1"/><circle class="fill" cx="12" cy="17" r="9"/><circle class="shine" cx="8.5" cy="13.5" r="2.2"/></svg>';
   function enqueue(p) {
     if (!p || seen.has(p.id)) return;
     seen.add(p.id);
@@ -171,7 +171,6 @@
     const plat = p.platform === 'twitch' ? 'TWITCH' : p.platform === 'tiktok' ? 'TIKTOK' : null;
     return `<div class="pop-card ${big ? 'big' : ''}">
       ${p.kind === 'test' ? '<span class="tag">TEST</span>' : ''}
-      ${ornSvg}
       <div class="ptxt">
         <div class="pname">${esc(p.nickname)}</div>
         <div class="pline"><span class="plus">+${fmt(p.ms)}</span><span class="what">${esc(p.what)}</span></div>
