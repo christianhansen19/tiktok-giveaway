@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Subathon Timer</title>
+<!-- OBS Browser Source (1920x1080, transparent). TikTok coins and Twitch subs/bits add time.
+     Options: ?pos=top-right|top-left|bottom-right|bottom-left|center  ?scale=1.2  ?hold=5 (seconds)
+              ?rates=0 (hide the rates)  ?test (sample adds, no server)  ?state=paused|ended|idle (with ?test)  ?api=<url>  ?debug -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Mrs+Saint+Delafield&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #14090f; --paper: #fbf7f8; --blush: #f6e9ee; --rose-r: #d9a8bf; --rose-deep: #b5547f;
+    --gold: #e8b84a; --muted: #6b5560; --gold-soft: #fff7e0;
+    --display: "Shrikhand", "Arial Black", Georgia, serif;
+    --script: "Mrs Saint Delafield", "Snell Roundhand", cursive;
+    --sans: "Inter", system-ui, sans-serif;
+    --scale: 1;
+  }
+  html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; }
+  body { font-family: var(--sans); color: var(--ink); }
+  [hidden] { display: none !important; }
+
+  .wrap { position: fixed; width: calc(540px * var(--scale)); display: flex; flex-direction: column; gap: calc(18px * var(--scale)); font-size: calc(16px * var(--scale)); }
+  .wrap.top-right { right: 48px; top: 48px; }
+  .wrap.top-left { left: 48px; top: 48px; }
+  .wrap.bottom-right { right: 48px; bottom: 48px; flex-direction: column-reverse; }
+  .wrap.bottom-left { left: 48px; bottom: 48px; flex-direction: column-reverse; }
+  .wrap.center { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+  /* ---- timer card ---- */
+  .timer-card {
+    position: relative; padding: calc(16px * var(--scale)) calc(26px * var(--scale)) calc(20px * var(--scale));
+    background: rgb(251 247 248 / .93); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(26px * var(--scale));
+    box-shadow: calc(7px * var(--scale)) calc(7px * var(--scale)) 0 var(--ink); text-align: center;
+  }
+  .head { display: flex; align-items: flex-end; justify-content: center; gap: .5em; }
+  .script { font-family: var(--script); font-size: 3.1em; line-height: .8; white-space: nowrap; }
+  .label { font: 400 2em/1 var(--display); text-transform: uppercase; color: var(--rose-deep); white-space: nowrap; }
+  .state { position: absolute; top: .9em; right: .9em; padding: .22em .8em; border: .15em solid var(--ink); border-radius: 999px;
+    font: 900 .95em/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; background: var(--rose-deep); color: #fff; }
+  .state.test { left: .9em; right: auto; background: var(--ink); }
+  .clock { margin: .12em 0 .1em; font: 400 6.4em/1.1 var(--display); color: var(--paper); white-space: nowrap;
+    -webkit-text-stroke: calc(4px * var(--scale)) var(--ink); paint-order: stroke fill;
+    text-shadow: calc(5px * var(--scale)) calc(5px * var(--scale)) 0 var(--ink); }
+  /* fixed-width digits so the clock never wobbles as it ticks */
+  .clock .d { display: inline-block; width: .74em; text-align: center; }
+  .clock .c { display: inline-block; width: .32em; text-align: center; }
+  .clock.pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes pop { 35% { transform: scale(1.09) rotate(-1.5deg); } }
+  .paused .clock { color: var(--blush); }
+  .rates { display: grid; gap: .4em; margin-top: .3em; font: 800 1.2em/1.25 var(--sans); }
+  .rate { display: flex; align-items: center; justify-content: center; gap: .5em; white-space: nowrap; }
+  .plat { padding: .12em .65em; border: .13em solid var(--ink); border-radius: 999px; background: var(--ink); color: #fff; font: 900 .8em/1.4 var(--sans); letter-spacing: .04em; }
+
+  /* ---- time-added popup ---- */
+  .slot { position: relative; }
+  .pop-card {
+    position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; gap: calc(16px * var(--scale)); align-items: center;
+    padding: calc(16px * var(--scale)) calc(22px * var(--scale)) calc(20px * var(--scale));
+    background: var(--paper); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(22px * var(--scale));
+    box-shadow: calc(6px * var(--scale)) calc(6px * var(--scale)) 0 var(--ink);
+  }
+  .pop-card.big { background: var(--gold); }
+  .orn { width: calc(78px * var(--scale)); height: auto; overflow: visible; }
+  .orn .fill { fill: var(--rose-deep); stroke: var(--ink); stroke-width: 1.5; }
+  .orn .cap { fill: var(--gold); stroke: var(--ink); stroke-width: 1.5; }
+  .big .orn .cap { fill: var(--paper); }
+  .orn .shine { fill: #fff; opacity: .45; }
+  .ptxt { min-width: 0; }
+  .pname { font: 400 2.1em/1.08 var(--display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .pline { display: flex; flex-wrap: wrap; align-items: center; gap: .45em; margin-top: .35em; font: 800 1.3em/1.25 var(--sans); }
+  .plus { padding: .12em .6em; border: .14em solid var(--ink); border-radius: 999px; background: var(--rose-deep); color: #fff; font: 900 1.1em/1.3 var(--sans); white-space: nowrap; }
+  .big .plus { background: var(--ink); }
+  .what { color: var(--muted); }
+  .big .what { color: var(--ink); }
+  .chip { padding: .12em .65em; border: .13em solid var(--ink); border-radius: 999px; font: 900 .8em/1.4 var(--sans); letter-spacing: .04em; white-space: nowrap; }
+  .chip.ink { background: var(--ink); color: #fff; }
+  .chip.paper { background: var(--paper); }
+  .tag { position: absolute; top: .6em; right: .8em; padding: .1em .55em; border-radius: 6px; background: var(--ink); color: #fff; font: 800 .75em/1.6 var(--sans); letter-spacing: .1em; }
+  .drain { position: absolute; left: 0; bottom: 0; height: calc(6px * var(--scale)); width: 100%; background: var(--ink); transform-origin: left; }
+  .drain.run { animation: drain linear both; }
+  @keyframes drain { to { transform: scaleX(0); } }
+
+  .slot.in { animation: dropIn .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .slot.out { animation: fadeAway .45s ease-in both; }
+  @keyframes dropIn { from { transform: translateY(calc(-24px * var(--scale))) scale(.9); opacity: 0; } }
+  @keyframes fadeAway { to { transform: translateY(calc(-12px * var(--scale))) scale(.95); opacity: 0; } }
+  .bottom-right .slot.in, .bottom-left .slot.in { animation-name: riseIn; }
+  @keyframes riseIn { from { transform: translateY(calc(24px * var(--scale))) scale(.9); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .slot.in { animation: fadeIn .3s both !important; } .slot.out { animation: fadeOut .3s both !important; }
+    .clock.pop { animation: none; }
+    @keyframes fadeIn { from { opacity: 0; } } @keyframes fadeOut { to { opacity: 0; } }
+  }
+  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  .debug { position: fixed; left: 8px; top: 8px; padding: 4px 8px; border-radius: 6px; background: rgba(20, 9, 15, .8); color: #fff; font: 700 12px var(--sans); }
+</style>
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="wrap" id="wrap">
+  <div class="timer-card" id="card">
+    <span class="state test" id="testTag" hidden>TEST</span>
+    <span class="state" id="state" hidden>paused</span>
+    <div class="head"><span class="script" id="script">olivia the og</span></div>
+    <div class="label" id="label">Subathon</div>
+    <div class="clock" id="clock" aria-live="off">0:00:00</div>
+    <div class="rates" id="rates">
+      <div class="rate"><span class="plat">TWITCH</span><span id="rateTwitch">Sub = 5 min · 100 bits = 1 min</span></div>
+      <div class="rate"><span class="plat">TIKTOK</span><span id="rateTiktok">250 coins = 1 min</span></div>
+    </div>
+  </div>
+  <div class="slot" id="slot" hidden aria-live="polite"></div>
+</div>
+<div class="debug" id="debug" hidden></div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const API = params.get('api') || 'https://giveaway-api-production-d2ee64f6.up.railway.app';
+  const POS = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'center'].includes(params.get('pos')) ? params.get('pos') : 'top-right';
+  const SCALE = Math.min(Math.max(Number(params.get('scale')) || 1, 0.4), 3);
+  const HOLD = Math.min(Math.max(Number(params.get('hold')) || 5, 2), 30) * 1000;
+  const TEST = params.has('test');
+  const DEBUG = params.has('debug');
+  const SHOW_RATES = params.get('rates') !== '0';
+  const BIG_MS = 30 * 60 * 1000; // adds this big get the gold card + confetti
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+  document.documentElement.style.setProperty('--scale', SCALE);
+  $('wrap').className = `wrap ${POS}`;
+  $('rates').hidden = !SHOW_RATES;
+
+  // "3:00:00" / "5:00" / "0:42". ceil for the live clock, so it shows 0:00:01 until it's really over.
+  function fmt(ms, ceil) {
+    const t = Math.max(0, ceil ? Math.ceil(ms / 1000) : Math.round(ms / 1000));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+  }
+  const clockHTML = (txt) => txt.split('').map((ch) => ch === ':' ? '<span class="c">:</span>' : `<span class="d">${ch}</span>`).join('');
+
+  // ---------- timer state (from the server) ----------
+  let st = { status: 'idle', endsAt: null, remainingMs: 0, rates: null };
+  let offset = 0; // server clock - our clock
+  const serverNow = () => Date.now() + offset;
+  function setState(s) {
+    if (!s) return;
+    if (s.now) offset = s.now - Date.now();
+    st = s;
+    if (s.rates) {
+      const r = s.rates, min = (m) => `${nf.format(m)} min`;
+      $('rateTwitch').textContent = `Sub = ${min(r.tier1Minutes)} · ${nf.format(r.bitsPerMinute)} bits = 1 min`;
+      $('rateTiktok').textContent = `${nf.format(r.tiktokCoinsPerMinute)} coins = 1 min`;
+    }
+    render();
+  }
+  let lastText = '';
+  function render() {
+    let status = st.status;
+    let left = st.remainingMs;
+    if (status === 'running') { left = st.endsAt - serverNow(); if (left <= 0) { status = 'ended'; left = 0; } }
+    const card = $('card');
+    card.classList.toggle('paused', status === 'paused');
+    $('state').hidden = status !== 'paused';
+    $('script').textContent = status === 'ended' ? 'thank you' : 'olivia the og';
+    $('label').textContent = status === 'ended' ? "That's a wrap" : status === 'idle' ? 'Subathon soon' : 'Subathon';
+    $('rates').hidden = !SHOW_RATES || status === 'ended';
+    const txt = fmt(left, true);
+    if (txt !== lastText) { $('clock').innerHTML = clockHTML(txt); lastText = txt; }
+  }
+  setInterval(render, 250);
+  function bump() {
+    if (reduceMotion) return;
+    const c = $('clock'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  }
+
+  // ---------- "time added" popups: one at a time ----------
+  const queue = [];
+  const seen = new Set();
+  let showing = false;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ornSvg = '<svg class="orn" viewBox="0 0 24 28" aria-hidden="true"><rect class="cap" x="9" y="1" width="6" height="4" rx="1"/><circle class="fill" cx="12" cy="17" r="9"/><circle class="shine" cx="8.5" cy="13.5" r="2.2"/></svg>';
+  function enqueue(p) {
+    if (!p || seen.has(p.id)) return;
+    seen.add(p.id);
+    queue.push(p);
+    if (!showing) next();
+  }
+  function popHTML(p) {
+    const big = p.ms >= BIG_MS;
+    const plat = p.platform === 'twitch' ? 'TWITCH' : p.platform === 'tiktok' ? 'TIKTOK' : null;
+    return `<div class="pop-card ${big ? 'big' : ''}">
+      ${p.kind === 'test' ? '<span class="tag">TEST</span>' : ''}
+      ${ornSvg}
+      <div class="ptxt">
+        <div class="pname">${esc(p.nickname)}</div>
+        <div class="pline"><span class="plus">+${fmt(p.ms)}</span><span class="what">${esc(p.what)}</span></div>
+        ${plat || p.capped ? `<div class="pline">${plat ? `<span class="chip ink">${plat}</span>` : ''}${p.capped ? '<span class="chip paper">max length reached</span>' : ''}</div>` : ''}
+      </div>
+      <div class="drain" id="drain"></div>
+    </div>`;
+  }
+  async function next() {
+    const p = queue.shift();
+    if (!p) { showing = false; return; }
+    showing = true;
+    const slot = $('slot');
+    const hold = queue.length >= 3 ? Math.min(HOLD, 3000) : HOLD;
+    slot.innerHTML = popHTML(p);
+    slot.hidden = false;
+    slot.classList.remove('out'); void slot.offsetWidth; slot.classList.add('in');
+    const d = $('drain'); d.style.animationDuration = `${hold}ms`; d.classList.add('run');
+    if (p.ms > 0) bump();
+    if (p.ms >= BIG_MS) setTimeout(() => burst($('card')), reduceMotion ? 0 : 300);
+    await sleep(hold);
+    slot.classList.remove('in'); slot.classList.add('out');
+    await sleep(reduceMotion ? 300 : 450);
+    slot.hidden = true;
+    await sleep(200);
+    next();
+  }
+
+  // ---------- confetti for big adds: ornaments and stars with ink outlines ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let parts = [], animating = false;
+  const COLORS = ['#b5547f', '#e8b84a', '#fbf7f8', '#d9a8bf', '#8e3b62'];
+  function burst(el) {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    for (let i = 0; i < (reduceMotion ? 16 : 70); i++) {
+      const a = Math.random() * Math.PI * 2, v = (5 + Math.random() * 9) * SCALE;
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5 * SCALE, rot: Math.random() * 6, vr: (Math.random() - .5) * .3,
+        s: (5 + Math.random() * 6) * SCALE, c: COLORS[(Math.random() * COLORS.length) | 0], t: Math.random() < .5 ? 'orn' : 'star', life: 0 });
+    }
+    if (!animating) { animating = true; requestAnimationFrame(frame); }
+  }
+  function star(r) { cx.beginPath(); for (let i = 0; i < 10; i++) { const rad = i % 2 ? r * .45 : r, a = i * Math.PI / 5 - Math.PI / 2; cx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } cx.closePath(); }
+  function frame() {
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of parts) {
+      p.vy += .3 * SCALE; p.vx *= .98; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life++;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c; cx.strokeStyle = '#14090f'; cx.lineWidth = 1.5;
+      if (p.t === 'orn') { cx.beginPath(); cx.arc(0, 0, p.s, 0, 6.28); cx.fill(); cx.stroke(); cx.fillStyle = '#e8b84a'; cx.fillRect(-p.s * .35, -p.s * 1.4, p.s * .7, p.s * .5); }
+      else { star(p.s); cx.fill(); cx.stroke(); }
+      cx.restore();
+    }
+    parts = parts.filter((p) => p.y < innerHeight + 40 && p.life < 240);
+    if (parts.length) requestAnimationFrame(frame); else { animating = false; cx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+
+  // ---------- live connection ----------
+  let lastTs = Date.now(); // never replay a backlog on first load
+  function status(t) { if (DEBUG) { $('debug').hidden = false; $('debug').textContent = t; } }
+  async function catchUp() {
+    try {
+      const r = await (await fetch(`${API}/overlay/recent?since=${lastTs}`, { cache: 'no-store' })).json();
+      if (r.subathon) setState(r.subathon);
+      for (const p of r.timeadds ?? []) { lastTs = Math.max(lastTs, p.ts); enqueue(p); }
+    } catch {}
+  }
+  function connect() {
+    const es = new EventSource(`${API}/overlay/stream`);
+    es.addEventListener('open', () => { status('connected'); catchUp(); });
+    es.addEventListener('subathon', (ev) => { try { setState(JSON.parse(ev.data)); } catch {} });
+    es.addEventListener('timeadd', (ev) => { try { const p = JSON.parse(ev.data); lastTs = Math.max(lastTs, p.ts); enqueue(p); } catch {} });
+    es.addEventListener('error', () => status('reconnecting…')); // EventSource retries on its own
+  }
+
+  if (TEST) {
+    // Local sample timer and adds, so it can be positioned in OBS with no server and no gifts.
+    $('testTag').hidden = false;
+    const mode = params.get('state');
+    const rates = { tiktokCoinsPerMinute: 250, tier1Minutes: 5, tier2Minutes: 10, tier3Minutes: 25, bitsPerMinute: 100 };
+    const startMs = (3 * 3600 + 59 * 60 + 12) * 1000;
+    if (mode === 'paused') setState({ status: 'paused', remainingMs: startMs, rates, now: Date.now() });
+    else if (mode === 'ended') setState({ status: 'ended', remainingMs: 0, rates, now: Date.now() });
+    else if (mode === 'idle') setState({ status: 'idle', remainingMs: 0, rates, now: Date.now() });
+    else {
+      setState({ status: 'running', endsAt: Date.now() + startMs, remainingMs: startMs, rates, now: Date.now() });
+      const samples = [
+        { platform: 'twitch', nickname: 'Test Viewer', what: 'Tier 1 sub', ms: 5 * 60e3 },
+        { platform: 'tiktok', nickname: 'Rose Gang 🌹', what: '5x Rose', ms: 1200 },
+        { platform: 'twitch', nickname: 'cheer_queen', what: '500 bits', ms: 5 * 60e3 },
+        { platform: 'tiktok', nickname: 'Big Gifter ✨', what: 'TikTok Universe', ms: 44999 * 240 },
+        { platform: 'twitch', nickname: 'santa_subs', what: 'gifted a Tier 1 sub to OliviaFan22', ms: 5 * 60e3 },
+      ];
+      let n = 0;
+      const fire = () => {
+        const s = samples[n++ % samples.length];
+        st = { ...st, endsAt: st.endsAt + s.ms };
+        enqueue({ ...s, kind: 'test', id: `test-${n}`, ts: Date.now() });
+      };
+      setTimeout(fire, 800); setInterval(() => { if (!showing) fire(); }, 6500);
+    }
+  } else {
+    connect();
+  }
+</script>
+</body>
+</html>

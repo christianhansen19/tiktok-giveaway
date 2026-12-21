@@ -39,6 +39,15 @@ In OBS: **Sources → + → Browser**, URL `https://christianhansen19.github.io/
 
 Under the hood: `GET /overlay/stream` (Server-Sent Events, heartbeat every 20s) and `GET /overlay/recent?since=<ms>` so a reconnecting overlay catches up on the last 2 minutes (not across a server restart).
 
+## Subathon timer (`docs/subathon.html`)
+A countdown for OBS where TikTok gifts and Twitch subs and bits add time. Default rates (edit them on the admin page): **TikTok 1 minute per 250 coins** (a Universe, 44,999 coins, adds about 3 hours), **Twitch Tier 1 / Prime sub 5 min, Tier 2 10 min, Tier 3 25 min** (each gifted sub counts), **100 bits = 1 minute**. Every TikTok gift counts, with no minimum, whether or not the giveaway is running. Gifts only add time while the timer is running or paused; after it hits zero nothing adds until a new start. An optional **max total length** drops time beyond the cap.
+
+Twitch is read from her chat anonymously (no app or token): set `TWITCH_CHANNEL=oliviatheogtt` on the server. TikTok uses the same `TIKTOK_USERNAME` connection as the giveaway.
+
+Run it from the admin page's **Subathon timer** card: start (length in minutes), pause/resume, end, quick +5/+30/+60/−5 min, custom add/remove with an optional on-stream popup, rates and cap, test popups, and the OBS URL. In OBS: Browser Source, 1920x1080, `https://christianhansen19.github.io/tiktok-giveaway/subathon.html`. Options: `?pos=top-right|top-left|bottom-right|bottom-left|center` (default top-right, away from the gift popups), `?scale=1.2`, `?hold=5`, `?rates=0`, `?test` (local sample timer and adds, no server), `?test&state=paused|ended|idle`.
+
+Under the hood: its own log `data/subathon.jsonl` (rebuilt on restart; each add stores the time it actually applied, so changing rates never rewrites the past), `event: subathon` (state) and `event: timeadd` on `/overlay/stream`, `timeadds` + `subathon` on `/overlay/recent`, public `GET /subathon/state`, admin actions `subathon`, `subathon-start {minutes}`, `subathon-pause`, `subathon-resume`, `subathon-end`, `subathon-add {seconds, note, announce}`, `subathon-settings {rates, capHours}`, `subathon-test {platform, big}`. `/health` includes `twitch`.
+
 ## Leaderboard page
 `docs/index.html` is static. Set `API` near the bottom to your server URL, then enable GitHub Pages on the `/docs` folder.
 
