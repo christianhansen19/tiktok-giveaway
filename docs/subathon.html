@@ -7,7 +7,7 @@
 <title>Subathon Timer</title>
 <!-- OBS Browser Source (1920x1080, transparent). TikTok coins and Twitch subs/bits add time.
      Options: ?pos=top-right|top-left|bottom-right|bottom-left|center  ?scale=1.2  ?hold=5 (seconds)
-              ?rates=0 (hide the rates)  ?test (sample adds, no server)  ?state=paused|ended|idle (with ?test)  ?api=<url>  ?debug -->
+              ?test (sample adds, no server)  ?state=paused|ended|idle (with ?test)  ?api=<url>  ?debug -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Mrs+Saint+Delafield&family=Shrikhand&display=swap" rel="stylesheet">
@@ -52,9 +52,6 @@
   .clock.pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
   @keyframes pop { 35% { transform: scale(1.09) rotate(-1.5deg); } }
   .paused .clock { color: var(--blush); }
-  .rates { display: grid; gap: .4em; margin-top: .3em; font: 800 1.2em/1.25 var(--sans); }
-  .rate { display: flex; align-items: center; justify-content: center; gap: .5em; white-space: nowrap; }
-  .plat { padding: .12em .65em; border: .13em solid var(--ink); border-radius: 999px; background: var(--ink); color: #fff; font: 900 .8em/1.4 var(--sans); letter-spacing: .04em; }
 
   /* ---- time-added popup ---- */
   .slot { position: relative; }
@@ -109,10 +106,6 @@
     <div class="head"><span class="script" id="script">olivia the og</span></div>
     <div class="label" id="label">Subathon</div>
     <div class="clock" id="clock" aria-live="off">0:00:00</div>
-    <div class="rates" id="rates">
-      <div class="rate"><span class="plat">TWITCH</span><span id="rateTwitch">Sub = 5 min · 100 bits = 1 min</span></div>
-      <div class="rate"><span class="plat">TIKTOK</span><span id="rateTiktok">250 coins = 1 min</span></div>
-    </div>
   </div>
   <div class="slot" id="slot" hidden aria-live="polite"></div>
 </div>
@@ -126,15 +119,12 @@
   const HOLD = Math.min(Math.max(Number(params.get('hold')) || 5, 2), 30) * 1000;
   const TEST = params.has('test');
   const DEBUG = params.has('debug');
-  const SHOW_RATES = params.get('rates') !== '0';
   const BIG_MS = 30 * 60 * 1000; // adds this big get the gold card + confetti
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
   document.documentElement.style.setProperty('--scale', SCALE);
   $('wrap').className = `wrap ${POS}`;
-  $('rates').hidden = !SHOW_RATES;
 
   // "3:00:00" / "5:00" / "0:42". ceil for the live clock, so it shows 0:00:01 until it's really over.
   function fmt(ms, ceil) {
@@ -153,11 +143,6 @@
     if (!s) return;
     if (s.now) offset = s.now - Date.now();
     st = s;
-    if (s.rates) {
-      const r = s.rates, min = (m) => `${nf.format(m)} min`;
-      $('rateTwitch').textContent = `Sub = ${min(r.tier1Minutes)} · ${nf.format(r.bitsPerMinute)} bits = 1 min`;
-      $('rateTiktok').textContent = `${nf.format(r.tiktokCoinsPerMinute)} coins = 1 min`;
-    }
     render();
   }
   let lastText = '';
@@ -170,7 +155,6 @@
     $('state').hidden = status !== 'paused';
     $('script').textContent = status === 'ended' ? 'thank you' : 'olivia the og';
     $('label').textContent = status === 'ended' ? "That's a wrap" : status === 'idle' ? 'Subathon soon' : 'Subathon';
-    $('rates').hidden = !SHOW_RATES || status === 'ended';
     const txt = fmt(left, true);
     if (txt !== lastText) { $('clock').innerHTML = clockHTML(txt); lastText = txt; }
   }
