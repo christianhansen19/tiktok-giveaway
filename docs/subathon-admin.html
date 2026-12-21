@@ -85,6 +85,11 @@
   details.card[open] > summary::after { transform: rotate(180deg); }
   details.card > summary h2 { margin: 0; }
   details.card > summary .hint { margin-top: 2px; }
+  details.more { margin-top: 14px; border-top: 1.5px dashed rgb(20 9 15 / .2); padding-top: 12px; }
+  details.more > summary { cursor: pointer; font-weight: 800; list-style: none; display: flex; justify-content: space-between; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary::after { content: '▾'; transition: transform .15s; }
+  details.more[open] > summary::after { transform: rotate(180deg); }
   .dbody { padding: 0 16px 16px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   .example { margin-top: 10px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #fff7e0; font-weight: 700; font-size: .9rem; }
@@ -176,6 +181,8 @@
           <button class="btn minus" type="button" data-sec="-1800">−30 min</button>
           <button class="btn minus" type="button" data-sec="-3600">−1 hr</button>
         </div>
+        <details class="more" id="moreAdd">
+        <summary>Other amount, note or popup</summary>
         <div class="grp">Other amount</div>
         <div class="custom">
           <div><label for="customMin" style="margin-top:8px">Minutes</label><input id="customMin" type="number" inputmode="decimal" min="0" placeholder="e.g. 15"></div>
@@ -185,15 +192,15 @@
         <label for="note">Who or why (optional)</label>
         <input id="note" type="text" maxlength="120" placeholder="e.g. missed Universe from Jess">
         <label class="switch"><input type="checkbox" id="announce"> Show a popup on stream when adding</label>
+        </details>
       </div>
     </section>
 
     <!-- 3. What added time recently -->
-    <section class="card" id="feedCard">
-      <h2>Recent time</h2>
-      <p class="hint">Every gift and change that moved the clock, newest first.</p>
-      <ul class="feed" id="feed"><li class="empty">Nothing yet.</li></ul>
-    </section>
+    <details class="card" id="feedCard">
+      <summary><div><h2>Recent time</h2><p class="hint">Every gift and change that moved the clock, newest first</p></div></summary>
+      <div class="dbody"><ul class="feed" id="feed"><li class="empty">Nothing yet.</li></ul></div>
+    </details>
 
     <!-- 4. Rates (rarely changed, so folded away) -->
     <details class="card" id="ratesCard">
@@ -222,7 +229,7 @@
 
     <!-- 5. OBS -->
     <details class="card" id="obsCard">
-      <summary><div><h2>OBS overlay</h2><p class="hint">Link, position and test popups</p></div></summary>
+      <summary><div><h2>OBS overlay</h2><p class="hint">Link, position and test gifts</p></div></summary>
       <div class="dbody">
         <p class="hint">Browser Source, width <b>1920</b>, height <b>1080</b>. The background is transparent.</p>
         <label for="pos">Where on screen</label>
@@ -234,7 +241,7 @@
           <option value="center">Center</option>
         </select>
         <div class="urlrow"><input id="url" type="text" readonly aria-label="Overlay URL"><button class="btn alt" id="copy" type="button">Copy</button></div>
-        <div class="grp">Test popups (never change the timer)</div>
+        <div class="grp">Test gifts (the overlay clock bounces, the real timer stays the same)</div>
         <div class="row" style="margin-top:8px">
           <button class="btn alt" type="button" data-test="tiktok">TikTok gift</button>
           <button class="btn alt" type="button" data-test="twitch">Twitch bits</button>
