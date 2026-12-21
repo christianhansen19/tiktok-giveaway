@@ -456,6 +456,18 @@ async function handle(req, res) {
     }
     // ---- subathon timer ----
     if (action === 'subathon') return json(res, 200, subState());
+    if (action === 'subathon-history') {
+      // The latest time changes of the current timer (since its last start), newest first.
+      let from = 0;
+      for (let i = subLog.length - 1; i >= 0; i--) if (subLog[i].type === 'sub_start') { from = i; break; }
+      const items = [];
+      for (let i = subLog.length - 1; i >= from && items.length < 40; i--) {
+        const e = subLog[i];
+        if (e.type !== 'sub_add') continue;
+        items.push({ id: String(i), ts: e.ts, platform: e.platform, nickname: e.nickname ?? null, what: e.what ?? null, ms: e.ms, capped: !!e.capped });
+      }
+      return json(res, 200, { items, now: Date.now() });
+    }
     if (action === 'subathon-start') {
       const minutes = Number(body.minutes);
       if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 7 * 24 * 60) return json(res, 400, { error: 'Start length must be between 1 minute and 7 days.' });

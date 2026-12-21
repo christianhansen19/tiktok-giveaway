@@ -176,6 +176,16 @@ test('subathon API and overlay stream', async (t) => {
     assert.ok(a.capped && a.applied < 3 * MIN, 'capped at the max length');
   });
 
+  await t.test('history lists the changes of this timer, newest first', async () => {
+    const h = await (await admin('subathon-history')).json();
+    assert.ok(h.items.length >= 2);
+    assert.equal(h.items.at(-1).nickname, 'missed sub');
+    assert.equal(h.items.at(-1).ms, 5 * MIN);
+    assert.ok(h.items[0].ts >= h.items.at(-1).ts);
+    assert.ok(h.items.every((i) => i.platform === 'manual'), 'test popups are not in the history');
+    assert.equal((await admin('subathon-history', {}, 'wrong')).status, 401);
+  });
+
   await t.test('the timer survives a restart', async () => {
     const before = await (await fetch(`${base}/subathon/state`)).json();
     child.kill();

@@ -24,34 +24,30 @@
   body { font-family: var(--sans); color: var(--ink); }
   [hidden] { display: none !important; }
 
-  .wrap { position: fixed; width: calc(540px * var(--scale)); display: flex; flex-direction: column; gap: calc(18px * var(--scale)); font-size: calc(16px * var(--scale)); }
+  .wrap { position: fixed; width: calc(580px * var(--scale)); display: flex; flex-direction: column; gap: calc(18px * var(--scale)); font-size: calc(16px * var(--scale)); }
   .wrap.top-right { right: 48px; top: 48px; }
   .wrap.top-left { left: 48px; top: 48px; }
   .wrap.bottom-right { right: 48px; bottom: 48px; flex-direction: column-reverse; }
   .wrap.bottom-left { left: 48px; bottom: 48px; flex-direction: column-reverse; }
   .wrap.center { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 
-  /* ---- timer card ---- */
-  .timer-card {
-    position: relative; padding: calc(16px * var(--scale)) calc(26px * var(--scale)) calc(20px * var(--scale));
-    background: rgb(251 247 248 / .93); border: calc(3px * var(--scale)) solid var(--ink); border-radius: calc(26px * var(--scale));
-    box-shadow: calc(7px * var(--scale)) calc(7px * var(--scale)) 0 var(--ink); text-align: center;
-  }
-  .head { display: flex; align-items: flex-end; justify-content: center; gap: .5em; }
-  .script { font-family: var(--script); font-size: 3.1em; line-height: .8; white-space: nowrap; }
-  .label { font: 400 2em/1 var(--display); text-transform: uppercase; color: var(--rose-deep); white-space: nowrap; }
-  .state { position: absolute; top: .9em; right: .9em; padding: .22em .8em; border: .15em solid var(--ink); border-radius: 999px;
-    font: 900 .95em/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; background: var(--rose-deep); color: #fff; }
-  .state.test { left: .9em; right: auto; background: var(--ink); }
-  .clock { margin: .12em 0 .1em; font: 400 6.4em/1.1 var(--display); color: var(--paper); white-space: nowrap;
-    -webkit-text-stroke: calc(4px * var(--scale)) var(--ink); paint-order: stroke fill;
-    text-shadow: calc(5px * var(--scale)) calc(5px * var(--scale)) 0 var(--ink); }
+  /* ---- the timer: no card, just outlined digits that read on any background ---- */
+  .timer { position: relative; }
+  .top-right .timer, .bottom-right .timer { text-align: right; }
+  .top-left .timer, .bottom-left .timer { text-align: left; }
+  .center .timer { text-align: center; }
+  .clock { display: inline-block; font: 400 7em/1.15 var(--display); color: var(--paper); white-space: nowrap;
+    -webkit-text-stroke: calc(7px * var(--scale)) var(--ink); paint-order: stroke fill;
+    /* hard sticker shadow, then a soft dark halo so it holds up on light, dark and busy scenes */
+    text-shadow: calc(6px * var(--scale)) calc(6px * var(--scale)) 0 var(--ink),
+      0 0 calc(14px * var(--scale)) rgb(20 9 15 / .55), 0 0 calc(34px * var(--scale)) rgb(20 9 15 / .35); }
   /* fixed-width digits so the clock never wobbles as it ticks */
   .clock .d { display: inline-block; width: .74em; text-align: center; }
   .clock .c { display: inline-block; width: .32em; text-align: center; }
   .clock.pop { animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
-  @keyframes pop { 35% { transform: scale(1.09) rotate(-1.5deg); } }
-  .paused .clock { color: var(--blush); }
+  @keyframes pop { 35% { transform: scale(1.08) rotate(-1.5deg); } }
+  .timer.paused .clock { color: var(--rose-r); }
+  .tag.test { position: static; display: inline-block; margin-bottom: .4em; }
 
   /* ---- time-added popup ---- */
   .slot { position: relative; }
@@ -100,11 +96,8 @@
 <body>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div class="wrap" id="wrap">
-  <div class="timer-card" id="card">
-    <span class="state test" id="testTag" hidden>TEST</span>
-    <span class="state" id="state" hidden>paused</span>
-    <div class="head"><span class="script" id="script">olivia the og</span></div>
-    <div class="label" id="label">Subathon</div>
+  <div class="timer" id="card">
+    <div><span class="tag test" id="testTag" hidden>TEST</span></div>
     <div class="clock" id="clock" aria-live="off">0:00:00</div>
   </div>
   <div class="slot" id="slot" hidden aria-live="polite"></div>
@@ -152,9 +145,6 @@
     if (status === 'running') { left = st.endsAt - serverNow(); if (left <= 0) { status = 'ended'; left = 0; } }
     const card = $('card');
     card.classList.toggle('paused', status === 'paused');
-    $('state').hidden = status !== 'paused';
-    $('script').textContent = status === 'ended' ? 'thank you' : 'olivia the og';
-    $('label').textContent = status === 'ended' ? "That's a wrap" : status === 'idle' ? 'Subathon soon' : 'Subathon';
     const txt = fmt(left, true);
     if (txt !== lastText) { $('clock').innerHTML = clockHTML(txt); lastText = txt; }
   }
@@ -201,7 +191,7 @@
     slot.classList.remove('out'); void slot.offsetWidth; slot.classList.add('in');
     const d = $('drain'); d.style.animationDuration = `${hold}ms`; d.classList.add('run');
     if (p.ms > 0) bump();
-    if (p.ms >= BIG_MS) setTimeout(() => burst($('card')), reduceMotion ? 0 : 300);
+    if (p.ms >= BIG_MS) setTimeout(() => burst($('clock')), reduceMotion ? 0 : 300);
     await sleep(hold);
     slot.classList.remove('in'); slot.classList.add('out');
     await sleep(reduceMotion ? 300 : 450);
