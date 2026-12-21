@@ -222,17 +222,17 @@ test('API end to end', async (t) => {
     assert.equal((await jsonOf(await admin('history'))).total, 0);
   });
 
-  await t.test('drawinfo is 404 before any winner; history is capped at 300 unless all is asked for; removed gifts disappear', async () => {
+  await t.test('drawinfo is 404 before any winner; history shows the latest 10 unless all is asked for; removed gifts disappear', async () => {
     assert.equal((await admin('drawinfo')).status, 404);
-    for (let i = 0; i < 310; i++) await admin('adjust', { userId: `u${i}`, nickname: `U${i}`, coins: 1000 });
+    for (let i = 0; i < 15; i++) await admin('adjust', { userId: `u${i}`, nickname: `U${i}`, coins: 1000 });
     let h = await jsonOf(await admin('history'));
-    assert.deepEqual([h.items.length, h.total, h.medium, h.large, h.people], [300, 310, 310, 0, 310]);
-    assert.equal(h.items[0].nickname, 'U309', 'newest first');
-    assert.equal((await jsonOf(await admin('history', { all: true }))).items.length, 310);
-    await admin('adjust', { userId: 'u309', nickname: 'U309', coins: -1000 });
+    assert.deepEqual([h.items.length, h.total, h.medium, h.large, h.people], [10, 15, 15, 0, 15]);
+    assert.equal(h.items[0].nickname, 'U14', 'newest first');
+    assert.equal((await jsonOf(await admin('history', { all: true }))).items.length, 15);
+    await admin('adjust', { userId: 'u14', nickname: 'U14', coins: -1000 });
     h = await jsonOf(await admin('history'));
-    assert.equal(h.total, 309);
-    assert.equal(h.items[0].nickname, 'U308', 'a removed gift drops off the list');
+    assert.equal(h.total, 14);
+    assert.equal(h.items[0].nickname, 'U13', 'a removed gift drops off the list');
   });
 
   await t.test('bad input never crashes the server', async () => {

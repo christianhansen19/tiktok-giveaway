@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { DEFAULT_RATES, applicable, cleanRates, fmtDuration, reduce as subReduce, secondsFor } from './subathon.js';
+import { startTwitch } from './twitch.js';
 import { aggregate, bonusStatus, ENDINGS, pickEnding, buildQueue, DEFAULT_BONUS, draw, findViewers, giftEntries, giftMult, giftToEvent, rewards } from './logic.js';
 
 const TIKTOK_USERNAME = process.env.TIKTOK_USERNAME; // streamer's @handle, no "@"
@@ -10,6 +12,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN; // required for admin endpoints
 const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = process.env.DATA_DIR ?? './data';
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN ?? '*'; // set to your GitHub Pages origin
+const TWITCH_CHANNEL = process.env.TWITCH_CHANNEL; // e.g. oliviatheogtt (subathon timer only)
 const EXCLUDED = new Set((process.env.EXCLUDED_USER_IDS ?? '').split(',').filter(Boolean));
 
 if (!ADMIN_TOKEN) {
@@ -83,7 +86,7 @@ const publicBonus = () => {
   return { active: b.active, endsAt: b.endsAt, nextStart: b.nextStart, festDouble: b.festDouble };
 };
 
-const HISTORY_SHOWN = 300;
+const HISTORY_SHOWN = 10; // admin page shows the latest 10; 'Show all' and name search ask for everything
 // Every gift that earned an ornament in the current giveaway, newest first (read-only list for Olivia).
 function historySnapshot(all = false) {
   const items = buildQueue(events).map(({ nickname, userId, size, coins, ts, id, mult, why }) => {
@@ -201,6 +204,59 @@ function onFollow(data) {
 // Keep idle connections alive through Railway's proxy.
 setInterval(() => { for (const res of overlayClients) { try { res.write(': ping\n\n'); } catch { overlayClients.delete(res); } } }, 20_000);
 
+// ---- Subathon timer: TikTok coins and Twitch subs/bits add time ----
+// Its own append-only log, so the giveaway's log and rules are untouched.
+const SUB_LOG = path.join(DATA_DIR, 'subathon.jsonl');
+const subLog = [];
+if (fs.existsSync(SUB_LOG)) {
+  for (const [n, line] of fs.readFileSync(SUB_LOG, 'utf8').split('\n').entries()) {
+    if (!line) continue;
+    try { subLog.push(JSON.parse(line)); } catch { console.error(`Skipping unreadable subathon log line ${n + 1}`); }
+  }
+}
+const subState = (now = Date.now()) => ({ ...subReduce(subLog, now), now });
+const subFrame = () => `event: subathon\ndata: ${JSON.stringify(subState())}\n\n`;
+const sendAll = (frame) => { for (const res of overlayClients) { try { res.write(frame); } catch { overlayClients.delete(res); } } };
+const recentAdds = [];
+function subAppend(e) {
+  subLog.push(e);
+  fs.appendFileSync(SUB_LOG, JSON.stringify(e) + '\n');
+  sendAll(subFrame());
+}
+function sendTimeAdd(p) {
+  p.id = `t${p.ts}-${++popupSeq}`;
+  recentAdds.push(p);
+  while (recentAdds.length && recentAdds[0].ts < Date.now() - RECENT_MS) recentAdds.shift();
+  sendAll(`event: timeadd\ndata: ${JSON.stringify(p)}\n\n`);
+}
+// Add time for one gift. g: {platform, kind, nickname, what, coins|tier+count|bits}. Returns the add or null.
+function subathonGift(g) {
+  const st = subState();
+  const want = secondsFor(g, st.rates) * 1000;
+  const a = applicable(st, Math.round(want));
+  if (!a) return null; // timer not running: gifts add nothing
+  const e = { type: 'sub_add', ts: Date.now(), ms: a.ms, wantMs: Math.round(want), capped: a.capped, ...g };
+  subAppend(e);
+  sendTimeAdd({ kind: 'live', ts: e.ts, platform: g.platform, nickname: g.nickname, what: g.what, ms: a.ms, capped: a.capped });
+  console.log(`SUBATHON +${fmtDuration(a.ms)} ${g.platform} ${g.nickname} (${g.what})${a.capped ? ' [capped]' : ''}`);
+  return e;
+}
+const tierLabel = (ev) => (ev.prime ? 'Prime sub' : `Tier ${ev.tier} sub`);
+let twitch = null;
+if (TWITCH_CHANNEL) {
+  twitch = startTwitch({
+    channel: TWITCH_CHANNEL,
+    onEvent: (ev) => {
+      if (ev.kind === 'sub') {
+        subathonGift({ platform: 'twitch', kind: 'sub', tier: ev.tier, count: 1, nickname: ev.user,
+          what: ev.gift ? `gifted a ${tierLabel(ev).replace('Prime', 'Tier 1')}${ev.recipient ? ` to ${ev.recipient}` : ''}` : tierLabel(ev) });
+      } else if (ev.kind === 'bits') {
+        subathonGift({ platform: 'twitch', kind: 'bits', bits: ev.bits, nickname: ev.user, what: `${new Intl.NumberFormat('en-US').format(ev.bits)} bits` });
+      }
+    },
+  });
+}
+
 // ---- TikTok listener ----
 // Shared status, shown on the admin page via /health.
 const tiktok = { username: TIKTOK_USERNAME ?? null, connected: false, connectedSince: 0, lastEventAt: 0, lastError: null, lastErrorAt: 0, signKey: !!process.env.SIGN_API_KEY };
@@ -269,10 +325,16 @@ if (TIKTOK_USERNAME) {
           repeatEnd: data?.repeatEnd,
         }));
       } catch {}
-      if (!currentState().active) return;
       if (!e) return;
       if (e.msgId && seen.has(e.msgId)) return;
       if (e.msgId) seen.add(e.msgId);
+      // Subathon: every gift adds time, whether or not the giveaway is running.
+      try {
+        const repeat = Math.max(Number(data?.repeatCount ?? 1), 1);
+        subathonGift({ platform: 'tiktok', coins: e.coins, nickname: e.nickname ?? e.userId,
+          what: `${repeat > 1 ? `${repeat}x ` : ''}${e.giftName ?? 'a gift'}` });
+      } catch (err) { console.error('subathon gift', err); }
+      if (!currentState().active) return;
       stampMult(e);
       append(e);
       notifyOverlay(e, 'gift');
@@ -347,7 +409,7 @@ async function handle(req, res) {
       'X-Accel-Buffering': 'no',
       'Access-Control-Allow-Origin': ALLOW_ORIGIN,
     });
-    res.write('retry: 3000\n: connected\n\n' + bonusFrame());
+    res.write('retry: 3000\n: connected\n\n' + bonusFrame() + subFrame());
     overlayClients.add(res);
     req.on('close', () => overlayClients.delete(res));
     return;
@@ -355,10 +417,11 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/overlay/recent') {
     const since = Number(url.searchParams.get('since') ?? 0);
     const cutoff = Date.now() - RECENT_MS;
-    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), endings: recentEndings.filter((p) => p.ts > since && p.ts >= cutoff), bonus: publicBonus(), now: Date.now() });
+    return json(res, 200, { popups: recentPopups.filter((p) => p.ts > since && p.ts >= cutoff), endings: recentEndings.filter((p) => p.ts > since && p.ts >= cutoff), timeadds: recentAdds.filter((p) => p.ts > since && p.ts >= cutoff), subathon: subState(), bonus: publicBonus(), now: Date.now() });
   }
   if (req.method === 'GET' && url.pathname === '/leaderboard') return json(res, 200, snapshot());
-  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, tiktok, now: Date.now() });
+  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, tiktok, twitch, now: Date.now() });
+  if (req.method === 'GET' && url.pathname === '/subathon/state') return json(res, 200, subState());
   if (req.method === 'GET' && url.pathname === '/lookup') {
     // "Find yourself": searches EVERYONE (not just the ranked board), at most 5 matches.
     const q = (url.searchParams.get('q') ?? '').slice(0, 40);
@@ -390,6 +453,51 @@ async function handle(req, res) {
       const ending = ENDINGS.find((x) => x.id === body.ending) ?? pickEnding();
       sendEnding('Test Follower', ending, 'test');
       return json(res, 200, { ok: true, ending: ending.title, overlays: overlayClients.size });
+    }
+    // ---- subathon timer ----
+    if (action === 'subathon') return json(res, 200, subState());
+    if (action === 'subathon-start') {
+      const minutes = Number(body.minutes);
+      if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 7 * 24 * 60) return json(res, 400, { error: 'Start length must be between 1 minute and 7 days.' });
+      const cur = subState();
+      if ((cur.status === 'running' || cur.status === 'paused') && body.force !== true) return json(res, 409, { error: 'The timer is already running. End it first to start over.' });
+      subAppend({ type: 'sub_start', ts, minutes });
+      return json(res, 200, subState());
+    }
+    if (action === 'subathon-pause') { if (subState().status === 'running') subAppend({ type: 'sub_pause', ts }); return json(res, 200, subState()); }
+    if (action === 'subathon-resume') { if (subState().status === 'paused') subAppend({ type: 'sub_resume', ts }); return json(res, 200, subState()); }
+    if (action === 'subathon-end') {
+      const cur = subState();
+      if (cur.status === 'running' || cur.status === 'paused') subAppend({ type: 'sub_end', ts });
+      return json(res, 200, subState());
+    }
+    if (action === 'subathon-add') {
+      // Manual time: positive adds, negative removes. Ignores the cap only when removing.
+      const seconds = Number(body.seconds);
+      if (!Number.isFinite(seconds) || seconds === 0 || Math.abs(seconds) > 7 * 86400) return json(res, 400, { error: 'seconds must be a non-zero number (up to 7 days)' });
+      const a = applicable(subState(), Math.round(seconds * 1000));
+      if (!a) return json(res, 409, { error: 'The timer is not running. Start it first.' });
+      const note = cleanText(body.note, 120);
+      subAppend({ type: 'sub_add', ts, ms: a.ms, wantMs: Math.round(seconds * 1000), capped: a.capped, platform: 'manual', nickname: note ?? null, what: note ?? 'manual' });
+      if (a.ms > 0 && body.announce === true) sendTimeAdd({ kind: 'manual', ts, platform: 'manual', nickname: note || 'Bonus time', what: 'added by Olivia', ms: a.ms, capped: a.capped });
+      return json(res, 200, { ...subState(), applied: a.ms, capped: a.capped });
+    }
+    if (action === 'subathon-settings') {
+      const cur = subState();
+      const capHours = body.capHours === undefined ? cur.capMs / 3_600_000 : Number(body.capHours);
+      if (!Number.isFinite(capHours) || capHours < 0 || capHours > 24 * 30) return json(res, 400, { error: 'Max length must be 0 (no cap) to 720 hours.' });
+      subAppend({ type: 'sub_settings', ts, rates: cleanRates(body.rates ?? {}, cur.rates), capMs: Math.round(capHours * 3_600_000) });
+      return json(res, 200, subState());
+    }
+    if (action === 'subathon-test') {
+      // A clearly fake "time added" popup for positioning. Never touches the timer or the log.
+      const r = subState().rates ?? DEFAULT_RATES;
+      const big = body.big === true;
+      const g = body.platform === 'twitch'
+        ? (big ? { platform: 'twitch', kind: 'sub', tier: 3, count: 1, what: 'Tier 3 sub' } : { platform: 'twitch', kind: 'bits', bits: 500, what: '500 bits' })
+        : (big ? { platform: 'tiktok', coins: 44999, what: 'TikTok Universe' } : { platform: 'tiktok', coins: 1000, what: 'Galaxy' });
+      sendTimeAdd({ kind: 'test', ts, platform: g.platform, nickname: 'Test Viewer', what: g.what, ms: Math.round(secondsFor(g, r) * 1000), capped: false });
+      return json(res, 200, { ok: true, overlays: overlayClients.size });
     }
     if (action === 'history') return json(res, 200, historySnapshot(body.all === true));
     if (action === 'viewers') {
