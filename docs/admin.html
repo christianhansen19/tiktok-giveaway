@@ -57,10 +57,6 @@
   .mbtn:disabled { opacity: .5; cursor: default; }
   .bonus-state { margin-top: 8px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; background: var(--paper); }
   .bonus-state.on { background: var(--gold); }
-  .sub-clock { font: 400 clamp(44px, 12vw, 64px)/1.1 var(--display, "Shrikhand"), serif; color: var(--paper, #fbf7f8); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); text-align: center; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
-  .sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  .sub-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-  .sub-quick .btn { width: 100%; padding-left: 4px; padding-right: 4px; }
   .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 700; }
   .switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--rose-deep); flex: none; }
   .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -98,67 +94,10 @@
       <p class="hint" style="margin-top:12px"><b>Stop</b> pauses counting (do this before the draw). <b>Resume</b> continues with everyone's totals. <b>Start new giveaway</b> wipes everything and begins again, so don't press it between streams; just leave it running.</p>
     </section>
 
-    <section class="card" id="subCard">
+    <section class="card">
       <h2>Subathon timer</h2>
-      <p class="hint">TikTok gifts and Twitch subs and bits add time on their own while the timer runs. Gifts count whether or not the giveaway is running.</p>
-      <div class="status-row"><span class="pill" id="subPill"><span class="dot"></span><span id="subStateTxt">…</span></span></div>
-      <div class="sub-clock" id="subClock">0:00:00</div>
-      <p class="hint" id="subTotals" style="text-align:center"></p>
-      <p class="hint conn" id="subTwitch"></p>
-      <div id="subStartWrap">
-        <label for="subStartMin">Start length (minutes)</label>
-        <input id="subStartMin" type="number" inputmode="numeric" min="1" value="240">
-      </div>
-      <div class="actions">
-        <button class="btn" id="subStart" type="button">▶ Start timer</button>
-        <button class="btn alt" id="subPause" type="button">⏸ Pause</button>
-        <button class="btn" id="subResume" type="button">▶ Resume</button>
-        <button class="btn alt" id="subEnd" type="button">■ End timer</button>
-      </div>
-      <label>Add or remove time</label>
-      <div class="sub-quick">
-        <button class="btn alt" type="button" data-sec="300">+5 min</button>
-        <button class="btn alt" type="button" data-sec="1800">+30 min</button>
-        <button class="btn alt" type="button" data-sec="3600">+1 hr</button>
-        <button class="btn alt" type="button" data-sec="-300">−5 min</button>
-      </div>
-      <div class="sub-grid">
-        <div><label for="subCustom">Minutes (minus to remove)</label><input id="subCustom" type="number" inputmode="decimal" placeholder="e.g. 15 or -10"></div>
-        <div><label for="subNote">Note (optional)</label><input id="subNote" type="text" maxlength="120" placeholder="e.g. missed gift"></div>
-      </div>
-      <label class="switch"><input type="checkbox" id="subAnnounce"> Show a "time added" popup on stream</label>
-      <div class="actions" style="grid-template-columns:1fr"><button class="btn alt" id="subApply" type="button">Apply</button></div>
-
-      <h2 style="margin-top:22px">Rates</h2>
-      <div class="sub-grid">
-        <div><label for="rCoins">TikTok coins per minute</label><input id="rCoins" type="number" min="1"></div>
-        <div><label for="rBits">Twitch bits per minute</label><input id="rBits" type="number" min="1"></div>
-        <div><label for="rT1">Tier 1 / Prime sub (min)</label><input id="rT1" type="number" min="0" step="0.5"></div>
-        <div><label for="rT2">Tier 2 sub (min)</label><input id="rT2" type="number" min="0" step="0.5"></div>
-        <div><label for="rT3">Tier 3 sub (min)</label><input id="rT3" type="number" min="0" step="0.5"></div>
-        <div><label for="rCap">Max total length (hours, 0 = none)</label><input id="rCap" type="number" min="0" step="0.5"></div>
-      </div>
-      <p class="hint" id="rExample" style="margin-top:8px"></p>
-      <div class="actions" style="grid-template-columns:1fr"><button class="btn alt" id="rSave" type="button">Save rates</button></div>
-
-      <h2 style="margin-top:22px">Timer overlay for OBS</h2>
-      <p class="hint">Browser Source, width <b>1920</b>, height <b>1080</b>. The timer stays on screen; a card pops out under it each time time is added.</p>
-      <label for="subPos">Where on screen</label>
-      <select id="subPos">
-        <option value="top-right">Top right</option>
-        <option value="top-left">Top left</option>
-        <option value="bottom-right">Bottom right</option>
-        <option value="bottom-left">Bottom left</option>
-        <option value="center">Center</option>
-      </select>
-      <div style="display:flex;gap:8px;margin-top:10px"><input id="subUrl" type="text" readonly><button class="btn alt" id="subCopy" type="button" style="flex:none">Copy</button></div>
-      <div class="sub-quick" style="grid-template-columns:1fr 1fr">
-        <button class="btn alt" type="button" data-test="tiktok">Test: TikTok gift</button>
-        <button class="btn alt" type="button" data-test="twitch">Test: Twitch bits</button>
-        <button class="btn alt" type="button" data-test="tiktok" data-big="1">Test: Universe</button>
-        <button class="btn alt" type="button" data-test="twitch" data-big="1">Test: Tier 3 sub</button>
-      </div>
-      <p class="hint" id="subObs" style="margin-top:10px">Test popups show a TEST tag and never change the timer.</p>
+      <p class="hint">The subathon timer has its own page: start, pause, add time, rates and the OBS link.</p>
+      <div class="actions" style="grid-template-columns:1fr"><a class="btn alt" href="subathon-admin.html" style="display:grid;place-items:center;text-decoration:none">⏱ Open subathon controls</a></div>
     </section>
 
     <section class="card" id="historyCard">
@@ -456,112 +395,10 @@
   $('hMore').addEventListener('click', () => { histAll = !histAll; lastHSig = ''; if (histAll) loadHistory(); else renderHistory(); });
   document.addEventListener('visibilitychange', loadHistory);
 
-  // ---------- subathon timer ----------
-  let sub = null, subOffset = 0, ratesDirty = false;
-  const dur = (ms) => {
-    const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
-    const p = (n) => String(n).padStart(2, '0');
-    return `${h}:${p(m)}:${p(s)}`;
-  };
-  function subLeft() {
-    if (!sub) return 0;
-    return sub.status === 'running' ? Math.max(0, sub.endsAt - (Date.now() + subOffset)) : sub.remainingMs;
-  }
-  function renderSub(s) {
-    if (s) { sub = s; subOffset = (s.now ?? Date.now()) - Date.now(); }
-    if (!sub) return;
-    let st = sub.status;
-    if (st === 'running' && subLeft() <= 0) st = 'ended';
-    $('subStateTxt').textContent = { idle: 'Not started', running: 'Running', paused: 'Paused', ended: 'Ended' }[st];
-    $('subPill').className = 'pill ' + (st === 'running' ? 'live' : st === 'ended' ? 'done' : '');
-    $('subClock').textContent = dur(subLeft());
-    const counting = st === 'running' || st === 'paused';
-    $('subStartWrap').hidden = counting; $('subStart').hidden = counting;
-    $('subStart').textContent = st === 'ended' ? '↺ Start a new timer' : '▶ Start timer';
-    $('subPause').hidden = st !== 'running'; $('subResume').hidden = st !== 'paused'; $('subEnd').hidden = !counting;
-    const t = sub.totals ?? {};
-    $('subTotals').textContent = counting || st === 'ended'
-      ? `${dur(t.addedMs ?? 0)} added · ${fmt.format(t.tiktokCoins ?? 0)} TikTok coins · ${fmt.format(t.twitchSubs ?? 0)} subs · ${fmt.format(t.twitchBits ?? 0)} bits` + (sub.capMs ? ` · max ${fmt.format(sub.capMs / 3600000)} h` : '')
-      : 'Gifts add time only while the timer is running.';
-    if (!ratesDirty && sub.rates) {
-      const r = sub.rates;
-      $('rCoins').value = r.tiktokCoinsPerMinute; $('rBits').value = r.bitsPerMinute;
-      $('rT1').value = r.tier1Minutes; $('rT2').value = r.tier2Minutes; $('rT3').value = r.tier3Minutes;
-      $('rCap').value = sub.capMs / 3600000;
-      rateExample();
-    }
-  }
-  function rateExample() {
-    const c = Number($('rCoins').value) || 250;
-    $('rExample').textContent = `At this rate a TikTok Universe (44,999 coins) adds ${dur(44999 / c * 60000)}, a Rose adds ${Math.round(60 / c * 100) / 100}s.`;
-  }
-  ['rCoins', 'rBits', 'rT1', 'rT2', 'rT3', 'rCap'].forEach((id) => $(id).addEventListener('input', () => { ratesDirty = true; rateExample(); }));
-  async function loadSub() {
-    try { renderSub(await call('subathon')); } catch {}
-    try {
-      const h = await (await fetch(API + '/health', { cache: 'no-store' })).json();
-      const tw = h.twitch, c = $('subTwitch');
-      if (!tw) { c.className = 'hint conn bad'; c.textContent = '⚪ Twitch is turned off on the server (set TWITCH_CHANNEL).'; }
-      else if (!tw.connected) { c.className = 'hint conn bad'; c.textContent = `⚪ Connecting to Twitch chat #${tw.channel}…${tw.lastError ? ` (${tw.lastError})` : ''}`; }
-      else { c.className = 'hint conn ok'; c.textContent = `🟢 Listening to Twitch chat #${tw.channel} for subs and bits`; }
-    } catch {}
-  }
-  async function subDo(action, body, okMsg) {
-    try { renderSub(await call(action, body)); if (okMsg) toast(okMsg, 'ok'); } catch (e) { toast(e.message, 'err'); }
-  }
-  $('subStart').addEventListener('click', () => {
-    const m = Number($('subStartMin').value);
-    if (!(m > 0)) return toast('Enter a start length in minutes.', 'err');
-    const restart = sub?.status === 'ended';
-    if (restart && !confirm('Start a new timer? The totals start over from zero.')) return;
-    subDo('subathon-start', { minutes: m }, `Timer started at ${dur(m * 60000)}.`);
-  });
-  $('subPause').addEventListener('click', () => subDo('subathon-pause', {}, 'Timer paused. Gifts still add time while paused.'));
-  $('subResume').addEventListener('click', () => subDo('subathon-resume', {}, 'Timer running again.'));
-  $('subEnd').addEventListener('click', () => { if (confirm('End the subathon now? The timer goes to 0:00:00 and gifts stop adding time.')) subDo('subathon-end', {}, 'Subathon ended.'); });
-  async function addTime(seconds) {
-    try {
-      const r = await call('subathon-add', { seconds, note: $('subNote').value.trim() || undefined, announce: $('subAnnounce').checked });
-      renderSub(r);
-      toast(r.applied >= 0 ? `Added ${dur(r.applied)}${r.capped ? ' (max length reached)' : ''}.` : `Removed ${dur(-r.applied)}.`, 'ok');
-      $('subCustom').value = ''; $('subNote').value = '';
-    } catch (e) { toast(e.message, 'err'); }
-  }
-  document.querySelectorAll('#subCard [data-sec]').forEach((b) => b.addEventListener('click', () => addTime(Number(b.dataset.sec))));
-  $('subApply').addEventListener('click', () => {
-    const m = Number($('subCustom').value);
-    if (!m) return toast('Enter minutes to add (or a minus number to remove).', 'err');
-    addTime(m * 60);
-  });
-  $('rSave').addEventListener('click', async () => {
-    try {
-      renderSub(await call('subathon-settings', { rates: { tiktokCoinsPerMinute: Number($('rCoins').value), bitsPerMinute: Number($('rBits').value), tier1Minutes: Number($('rT1').value), tier2Minutes: Number($('rT2').value), tier3Minutes: Number($('rT3').value) }, capHours: Number($('rCap').value) || 0 }));
-      ratesDirty = false; renderSub(); toast('Rates saved. They apply to new gifts.', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
-  function subUrl() {
-    const u = new URL('subathon.html', location.href);
-    u.search = $('subPos').value === 'top-right' ? '' : `?pos=${$('subPos').value}`;
-    $('subUrl').value = u.href;
-  }
-  $('subPos').addEventListener('change', subUrl); subUrl();
-  $('subCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('subUrl').value); toast('Timer overlay URL copied.', 'ok'); }
-    catch { $('subUrl').select(); toast('Select the URL and copy it.', ''); }
-  });
-  document.querySelectorAll('#subCard [data-test]').forEach((b) => b.addEventListener('click', async () => {
-    try {
-      const r = await call('subathon-test', { platform: b.dataset.test, big: !!b.dataset.big });
-      $('subObs').textContent = r.overlays ? `Sent to ${r.overlays} open overlay${r.overlays === 1 ? '' : 's'}. Check OBS.` : 'Sent, but no overlay is open right now.';
-    } catch (e) { toast(e.message, 'err'); }
-  }));
-
   async function enter() {
     $('login').classList.add('hidden');
     $('panel').classList.remove('hidden');
-    await Promise.all([refresh(), loadHistory(), loadViewers(), loadBonus(), loadSub()]);
-    setInterval(loadSub, 5000);
-    setInterval(() => renderSub(), 500);
+    await Promise.all([refresh(), loadHistory(), loadViewers(), loadBonus()]);
     setInterval(loadBonus, 20000);
     setInterval(refresh, 7000);
     setInterval(loadViewers, 30000);
