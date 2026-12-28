@@ -27,28 +27,33 @@
   #wheel { display: block; width: 100%; height: 100%; }
 
   /* who has the biggest chances: names the people behind the colors on the wheel */
-  .legend { list-style: none; margin: 14px auto 0; padding: 0; max-width: 820px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .legend li { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 12px 5px 6px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper);
+  /* a fixed grid (4 across, 2 on phones) so swapping in the winner never changes how many rows there are */
+  .legend { list-style: none; margin: 14px auto 0; padding: 0; max-width: 820px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 559px) { .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .legend li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 12px 5px 6px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper);
     font: 800 clamp(.8rem, 2.4vw, .95rem)/1.2 var(--sans); transition: opacity .3s, transform .3s; }
   .legend .sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
-  .legend .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16ch; }
+  .legend .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; text-align: left; }
   .legend .pc { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .legend li.more { padding-left: 12px; color: var(--muted); background: transparent; border-style: dashed; }
+  .legend li.more { justify-content: center; padding-left: 12px; color: var(--muted); background: transparent; border-style: dashed; }
   .legend.decided li { opacity: .3; }
-  .legend.decided li.won { opacity: 1; background: var(--gold); transform: scale(1.06); box-shadow: 2px 2px 0 var(--ink); }
+  .legend.decided li.won { opacity: 1; background: var(--gold); box-shadow: 2px 2px 0 var(--ink); }
   .legend.decided li.won .pc { color: var(--ink); }
 
-  .current { margin: 18px auto 0; max-width: 620px; padding: 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--sticker); min-height: 128px; display: grid; place-items: center; }
+  .current { margin: 18px auto 0; max-width: 620px; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--sticker); height: 174px; display: grid; place-items: center; overflow: hidden; }
+  .current > div { width: 100%; min-width: 0; }
   .current .label { font: 800 .75rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .current .who { font: 400 clamp(1.7rem, 7vw, 3rem)/1.15 var(--display); margin: 8px 0 4px; overflow-wrap: anywhere; }
-  .current .sub { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* one line, always: a long name shrinks instead of wrapping, so the box never changes height mid-spin */
+  .current .who { font: 400 clamp(1.7rem, 7vw, 3rem)/1.2 var(--display); margin: 8px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .current .sub { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .current.win { background: var(--gold); animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
   .current.win .label, .current.win .sub { color: var(--ink); }
   @keyframes pop { 0% { transform: scale(.85); } 100% { transform: scale(1); } }
   .current .winner-script { display: block; font-family: var(--script); font-size: clamp(2.2rem, 8vw, 3.2rem); line-height: .9; text-transform: none; letter-spacing: 0; color: var(--ink); }
 
-  .verify:empty { display: none; }
-  .verify { margin-top: 14px; font-size: .85rem; font-weight: 700; color: var(--muted); overflow-wrap: anywhere; min-height: 1.3em; }
+  .verify { margin-top: 14px; font-size: .85rem; font-weight: 700; color: var(--muted); overflow-wrap: anywhere; height: 3.2em; line-height: 1.6; }
+  .verify > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .verify .seed { font-weight: 600; opacity: .85; }
   .verify.ok { color: var(--ok); }
   .verify.bad { color: #b3122f; }
 
@@ -62,6 +67,12 @@
   .controls .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
   @media (min-width: 560px) { .controls .actions.two { grid-template-columns: 1fr 1fr; } }
   .controls .btn { width: 100%; }
+  .controls .btn.big { min-height: 58px; font-size: 1.1rem; }
+  .controls .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .winbox { margin-top: 4px; padding: 12px 14px; border: 2px dashed var(--ink); border-radius: 14px; }
+  .winbox .now { font-weight: 800; }
+  .winbox .now b { font-family: var(--display); font-weight: 400; font-size: 1.15em; }
+  kbd { font: 800 .8em var(--sans); padding: 1px 6px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); }
   .msg { margin-top: 10px; font-weight: 600; color: var(--muted); }
   .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 6px 2px 0; color: var(--ink); font-size: .95rem; cursor: pointer; }
   .check input { width: 22px; height: 22px; min-height: 0; accent-color: var(--rose-deep); }
@@ -115,20 +126,26 @@
       <div class="actions"><button class="btn" id="signin" type="button">Sign in</button></div>
     </div>
 
-    <div class="actions two">
-      <button class="btn" id="realBtn" type="button" disabled>🎁 Draw the real winner</button>
-      <button class="btn alt" id="practiceBtn" type="button">Practice run</button>
+    <!-- after a real draw: respin is the main action -->
+    <div id="respinBox" class="winbox" hidden>
+      <div class="now">Current winner: <b id="winName">–</b></div>
+      <div class="actions two">
+        <button class="btn big" id="respinBtn" type="button">🎲 Respin the winner</button>
+        <button class="btn alt big" id="replayBtn" type="button">↻ Replay the reveal</button>
+      </div>
+      <label class="check"><input type="checkbox" id="skipPrev" checked> Previous winners can’t win the respin</label>
     </div>
-    <div id="respinBox" hidden>
-      <div class="actions"><button class="btn alt" id="respinBtn" type="button">🎲 Respin (pick a new winner)</button></div>
-      <label class="check"><input type="checkbox" id="skipPrev" checked> Skip anyone who already won</label>
+    <div class="actions two" id="drawRow">
+      <button class="btn big" id="realBtn" type="button" disabled>🎁 Draw the real winner</button>
+      <button class="btn alt big" id="practiceBtn" type="button">Practice run</button>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite">Loading…</div>
+    <button class="btn alt" id="practiceSmall" type="button" hidden style="margin-top:10px">Practice run (doesn’t change the winner)</button>
     <div class="row-btns">
       <button class="btn alt" id="soundBtn" type="button" aria-pressed="true">🔊 Sound on</button>
       <button class="btn alt" id="cleanBtn" type="button">🎥 Clean view for recording</button>
     </div>
-    <p class="muted" style="margin:12px 0 0;font-size:.9rem">Tip: start your screen recording, press <b>Clean view</b> (this panel hides; press <b>Esc</b> to bring it back), then press <b>Space</b> to start.</p>
+    <p class="muted" style="margin:12px 0 0;font-size:.9rem">Recording: press <b>Clean view</b> (this panel hides), then <kbd>Space</kbd> to draw or replay, <kbd>R</kbd> to respin, <kbd>Esc</kbd> to bring this panel back.</p>
   </section>
   <p class="backlink"><a href="admin.html">← Back to admin</a></p>
 </main>
@@ -168,22 +185,26 @@
   const practicePool = () => (state?.board ?? []).filter((r) => r.eligible && r.entries > 0).map((r) => ({ userId: r.userId, nickname: r.nickname ?? r.userId, entries: r.entries }));
 
   function updateControls() {
-    const real = $('realBtn');
+    const real = $('realBtn'), hasWin = !!state?.winner;
     $('signinBox').hidden = !!pw;
-    $('respinBox').hidden = !(state?.winner && pw);
-    if (running) { real.disabled = true; $('practiceBtn').disabled = true; $('respinBtn').disabled = true; return; }
-    $('respinBtn').disabled = false;
-    $('practiceBtn').disabled = practicePool().length === 0;
+    $('respinBox').hidden = !hasWin;
+    $('drawRow').hidden = hasWin;
+    if (hasWin) $('winName').textContent = state.winner.nickname;
+    // a practice run stays available after a real draw, as a small button
+    $('practiceSmall').hidden = !hasWin;
+    const busy = running;
+    for (const id of ['realBtn', 'practiceBtn', 'respinBtn', 'replayBtn', 'practiceSmall']) $(id).disabled = busy;
+    if (busy) return;
+    $('practiceBtn').disabled = $('practiceSmall').disabled = practicePool().length === 0;
     if (!state) { real.disabled = true; return say('Can’t reach the server right now. Retrying…', true); }
-    if (state.winner) {
-      real.disabled = !pw; real.textContent = '↻ Replay the reveal';
-      return say(pw ? `${state.winner.nickname} is the winner${state.draws > 1 ? ` (after ${state.draws - 1} respin${state.draws > 2 ? 's' : ''})` : ''}. Replay the reveal as often as you like (it doesn’t pick again), or respin to pick a new winner.` : 'Sign in to replay the reveal or respin.');
+    if (hasWin) {
+      $('respinBtn').disabled = $('replayBtn').disabled = !pw;
+      return say(pw ? `${state.draws > 1 ? `Respun ${state.draws - 1} time${state.draws > 2 ? 's' : ''} so far. ` : ''}Replay shows the same winner again. Respin picks a new one, and every spin is kept in the log.` : 'Sign in above to respin or replay.');
     }
-    real.textContent = '🎁 Draw the real winner';
     if (state.active) { real.disabled = true; return say('The giveaway is still running. Stop it on the admin page before drawing. You can do a practice run now.'); }
     if (!(state.totalEntries > 0)) { real.disabled = true; return say('Nobody has any entries yet.'); }
     real.disabled = !pw;
-    say(pw ? `Ready: ${fmt.format(state.totalEntries)} entries from ${fmt.format(practicePool().length)} people. Do a practice run first if you like.` : 'Sign in to draw the real winner.');
+    say(pw ? `Ready: ${fmt.format(state.totalEntries)} entries from ${fmt.format(practicePool().length)} people.` : 'Sign in to draw the real winner.');
   }
   function say(text, err) { $('msg').textContent = text; $('msg').className = 'msg' + (err ? ' err' : ''); }
 
@@ -231,10 +252,11 @@
   function renderLegend(segs, total, winner = null) {
     const el = $('legend');
     if (!total) { el.innerHTML = ''; return; }
-    const SHOWN = innerWidth < 560 ? 4 : 6;
+    const SHOWN = innerWidth < 560 ? 5 : 7; // plus the "+ more" chip: 3 rows of 2, or 2 rows of 4
     const top = [...segs].sort((a, b) => b.entries - a.entries).slice(0, SHOWN);
-    if (winner && !top.some((x) => x.i === winner.i)) top.push(winner);
+    if (winner && !top.some((x) => x.i === winner.i)) top[top.length - 1] = winner; // swap in, so the row never grows
     const rest = segs.length - top.length;
+    top.sort((a, b) => b.entries - a.entries);
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     el.className = 'legend' + (winner ? ' decided' : '');
     el.innerHTML = top.map((x) => `<li class="${winner && x.i === winner.i ? 'won' : ''}"><span class="sw" style="background:${PALETTE[x.i % PALETTE.length]}"></span><span class="nm">${esc(x.nickname)}</span><span class="pc">${((x.entries / total) * 100).toFixed(1)}%</span></li>`).join('')
@@ -425,6 +447,9 @@
 
   async function runShow({ pool, pick, total, seed, winner, practice, respin, skipped }) {
     running = true; showed = true; updateControls();
+    // one deliberate move to the wheel, instead of the page shifting under you
+    const top = $('stage').getBoundingClientRect().top;
+    if (top < -4 || top > innerHeight * 0.3) scrollTo({ top: scrollY + top - 12, behavior: reduceMotion ? 'auto' : 'smooth' });
     $('verify').textContent = ''; $('verify').className = 'verify';
     const cur = $('current'); cur.classList.remove('win');
     $('curLabel').textContent = practice ? 'Practice run' : respin ? 'Respin: drawing a new winner' : 'Drawing the winner';
@@ -480,9 +505,10 @@
       const again = await pickFromSeed(seed, total);
       const ok = Math.abs(again - pick) < 1e-6 && segAt(segs, again).userId === (winner?.userId ?? win.userId);
       $('verify').className = 'verify ' + (ok ? 'ok' : 'bad');
-      $('verify').textContent = ok
-        ? `✓ Verified: seed ${seed} → ticket #${fmt.format(Math.floor(again) + 1)} of ${fmt.format(total)} → ${win.nickname}`
-        : '⚠ The result didn’t verify. Don’t announce it; check with the admin page.';
+      const line = (cls, text) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; el.title = text; return el; };
+      $('verify').replaceChildren(...(ok
+        ? [line('', `✓ Verified: ticket #${fmt.format(Math.floor(again) + 1)} of ${fmt.format(total)} → ${win.nickname}`), line('seed', `seed ${seed}`)]
+        : [line('', '⚠ The result didn’t verify. Don’t announce it; check with the admin page.')]));
     } catch { $('verify').textContent = `Seed: ${seed}`; }
     running = false; updateControls();
     if (!practice) loadState();
@@ -491,10 +517,7 @@
   async function realDraw() {
     if (running) return;
     try {
-      if (state?.winner) {
-        const info = await call('drawinfo');
-        return runShow({ ...info, practice: false });
-      }
+      if (state?.winner) return replay();
       if (!confirm('Draw the REAL winner now? This is saved and can’t be redone (the reveal can be replayed).')) return;
       say('Drawing…');
       const r = await call('draw');
@@ -505,10 +528,15 @@
       loadState();
     }
   }
+  async function replay() {
+    if (running) return;
+    try { const info = await call('drawinfo'); runShow({ ...info, practice: false }); }
+    catch (e) { say(e.message, true); loadState(); }
+  }
   async function respin() {
     if (running || !state?.winner) return;
     const skip = $('skipPrev').checked;
-    if (!confirm(`Respin and pick a NEW winner? ${state.winner.nickname} will no longer be the winner${skip ? ' and can’t win this respin' : ''}. Every spin is saved in the log.`)) return;
+    if (!confirm(`Respin and pick a NEW winner?\n\n${state.winner.nickname} will no longer be the winner${skip ? ' and can’t win this respin' : ''}. Every spin is kept in the log.`)) return;
     try {
       say('Respinning…');
       const r = await call('draw', { force: true, skipPrevious: skip });
@@ -529,6 +557,8 @@
   $('realBtn').addEventListener('click', realDraw);
   $('practiceBtn').addEventListener('click', practice);
   $('respinBtn').addEventListener('click', respin);
+  $('replayBtn').addEventListener('click', replay);
+  $('practiceSmall').addEventListener('click', practice);
   $('signin').addEventListener('click', async () => {
     pw = $('pw').value;
     try { await call('check'); try { sessionStorage.setItem('gw_pw', pw); } catch {} say('Signed in.'); }
@@ -541,14 +571,17 @@
   paintSound();
   let hintTimer;
   function hint(text) { const h = $('hintToast'); h.textContent = text; h.hidden = false; h.style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.style.opacity = 0; setTimeout(() => (h.hidden = true), 400); }, 1800); }
-  $('cleanBtn').addEventListener('click', () => { document.body.classList.add('clean'); scrollTo({ top: 0 }); hint('Clean view. Space to start, Esc for controls'); });
+  $('cleanBtn').addEventListener('click', () => { document.body.classList.add('clean'); scrollTo({ top: 0 }); hint(state?.winner ? 'Clean view. Space to replay, R to respin, Esc for controls' : 'Clean view. Space to start, Esc for controls'); });
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof Element && e.target.closest('input, textarea, select')) return; // typing, not a shortcut
     if (e.key === 'Escape') document.body.classList.remove('clean');
-    if (e.key === ' ' && document.body.classList.contains('clean')) {
+    if (!document.body.classList.contains('clean') || running) return;
+    if (e.key === ' ') {
       e.preventDefault();
-      if (!$('realBtn').disabled) realDraw(); else if (!$('practiceBtn').disabled) practice();
+      if (state?.winner) { if (pw) replay(); }
+      else if (!$('realBtn').disabled) realDraw(); else if (!$('practiceBtn').disabled) practice();
     }
+    if ((e.key === 'r' || e.key === 'R') && state?.winner && pw) respin();
   });
   addEventListener('resize', () => { if (W) { W.img = null; renderFrame(); } if (lastShow) renderLegend(lastShow.segs, lastShow.total, lastShow.highlight); sizeConfetti(); });
 
