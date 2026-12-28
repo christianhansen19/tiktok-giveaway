@@ -22,15 +22,11 @@
   .chip { font-size: clamp(.8rem, 3.4vw, 1rem); padding: 5px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); box-shadow: 2px 2px 0 var(--ink); font-weight: 800; }
   .chip.gold { background: var(--gold); }
 
-  .barwrap { --barh: clamp(72px, 9vw, 100px); position: relative; margin: 54px 4px 10px; }
-  #bar { display: block; width: 100%; height: var(--barh); border: 3px solid var(--ink); border-radius: 14px; background: var(--paper); box-shadow: var(--sticker); }
-  .pointer { position: absolute; top: -38px; left: 0; transform: translateX(-50%); width: 0; height: 0; pointer-events: none; will-change: left; }
-  .pointer::before { content: ''; position: absolute; left: -16px; top: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; border-top: 26px solid var(--ink); }
-  .pointer::after { content: ''; position: absolute; left: -11px; top: 3px; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 18px solid var(--gold); }
-  .pointer i { position: absolute; left: -2px; top: 26px; width: 4px; height: calc(var(--barh) + 22px); background: var(--ink); border-radius: 2px; }
-  .scale { display: flex; justify-content: space-between; font-size: .8rem; font-weight: 700; color: var(--muted); margin: 6px 4px 0; font-variant-numeric: tabular-nums; }
+  /* the wheel: one slice for every entry */
+  .wheelwrap { position: relative; width: min(600px, 100%); aspect-ratio: 1; margin: 18px auto 4px; }
+  #wheel { display: block; width: 100%; height: 100%; }
 
-  /* who has the biggest chances: names the slices viewers can't read on the bar */
+  /* who has the biggest chances: names the people behind the colors on the wheel */
   .legend { list-style: none; margin: 14px auto 0; padding: 0; max-width: 820px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .legend li { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 12px 5px 6px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper);
     font: 800 clamp(.8rem, 2.4vw, .95rem)/1.2 var(--sans); transition: opacity .3s, transform .3s; }
@@ -94,18 +90,16 @@
       <span class="chip" id="chipPeople">– people</span>
     </div>
 
-    <div class="barwrap">
-      <canvas id="bar" aria-label="Every entry in the draw, one slice per person, sized by their entries"></canvas>
-      <div class="pointer" id="pointer"><i></i></div>
+    <div class="wheelwrap">
+      <canvas id="wheel" role="img" aria-label="The wheel: one slice for every entry, mixed all the way round. More of your color = better odds."></canvas>
     </div>
-    <div class="scale"><span>Ticket 1</span><span id="scaleEnd">Ticket –</span></div>
     <ul class="legend" id="legend" aria-label="Biggest chances to win"></ul>
 
     <div class="current" id="current">
       <div>
-        <div class="label" id="curLabel">Every entry is a ticket</div>
+        <div class="label" id="curLabel">Every entry is a slice</div>
         <div class="who" id="curWho">Ready?</div>
-        <div class="sub" id="curSub">Bigger slice = more entries = better odds</div>
+        <div class="sub" id="curSub">More entries = more slices = better odds</div>
       </div>
     </div>
     <div class="verify" id="verify"></div>
@@ -169,7 +163,7 @@
       state = await (await fetch(API + '/leaderboard', { cache: 'no-store' })).json();
     } catch { state = null; }
     updateControls();
-    if (!running && !showed) { const { segs, total } = showPool(practicePool(), false); lastShow = { segs, total, practice: false, highlight: null, frac: 0 }; }
+    if (!running && !showed) { const { segs, total } = showPool(practicePool(), false); lastShow = { segs, total, practice: false, highlight: null }; }
   }
   const practicePool = () => (state?.board ?? []).filter((r) => r.eligible && r.entries > 0).map((r) => ({ userId: r.userId, nickname: r.nickname ?? r.userId, entries: r.entries }));
 
@@ -210,36 +204,23 @@
     return segs[lo];
   }
 
-  // ---------- drawing the bar ----------
-  function drawBar(segs, total, highlight = null) {
-    const c = $('bar'), dpr = Math.min(devicePixelRatio || 1, 2);
-    const w = c.clientWidth, h = c.clientHeight;
-    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-    const g = c.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    if (!total) { g.fillStyle = '#6b5560'; g.font = '700 14px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('No entries yet', w / 2, h / 2 + 5); return; }
-    for (const s of segs) {
-      const x0 = (s.from / total) * w, x1 = (s.to / total) * w;
-      g.globalAlpha = highlight && s.i !== highlight.i ? 0.22 : 1;
-      g.fillStyle = PALETTE[s.i % PALETTE.length];
-      g.fillRect(x0, 0, Math.max(x1 - x0, 0.6), h);
-      if (x1 - x0 > 3) { g.globalAlpha = highlight && s.i !== highlight.i ? 0.15 : 0.55; g.fillStyle = '#14090f'; g.fillRect(x1 - 1, 0, 1, h); }
-      if (x1 - x0 > 56 && (!highlight || s.i === highlight.i)) { // label every slice wide enough to read
-        g.globalAlpha = 1; g.fillStyle = darkSlice(s.i) ? '#fff' : '#14090f';
-        // Biggest size that fits the whole name; shorten it only at the smallest size.
-        let fs = Math.round(Math.min(Math.max(h * 0.22, 13), 20));
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        for (; fs > 13; fs--) { g.font = `800 ${fs}px Inter, sans-serif`; if (g.measureText(s.nickname).width <= x1 - x0 - 14) break; }
-        g.font = `800 ${fs}px Inter, sans-serif`;
-        const name = fitText(g, s.nickname, x1 - x0 - 14);
-        if (name) g.fillText(name, (x0 + x1) / 2, h / 2 + 1);
-      }
-    }
-    g.globalAlpha = 1;
+  // ---------- the wheel: one slice per ticket, mixed all the way round ----------
+  // Only where slices SIT changes: ticket k still belongs to whoever owns it in the server's list, so the
+  // pick and the "Verified" check are exactly the same. The mix is seeded from the pool itself, so the
+  // wheel looks identical before, during and after a spin.
+  function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function mulberry(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function wheelLayout(segs, total) {
+    const order = new Int32Array(total); // order[position on wheel] = ticket number
+    for (let k = 0; k < total; k++) order[k] = k;
+    const rnd = mulberry(hashStr(segs.map((x) => `${x.userId}:${x.entries}`).join('|')));
+    for (let k = total - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); const t = order[k]; order[k] = order[j]; order[j] = t; }
+    const posOf = new Int32Array(total); for (let q = 0; q < total; q++) posOf[order[q]] = q;
+    const owner = new Int32Array(total); for (const x of segs) for (let k = x.from; k < x.to; k++) owner[k] = x.i;
+    return { order, posOf, owner };
   }
   const darkSlice = (i) => ['#8e3b62', '#b5547f'].includes(PALETTE[i % PALETTE.length]);
-  // Longest form of the name that fits the slice (whole name when there's room).
+  // Longest form of the name that fits (whole name when there's room).
   function fitText(g, text, maxW) {
     if (g.measureText(text).width <= maxW) return text;
     const chars = [...text];
@@ -252,27 +233,106 @@
     if (!total) { el.innerHTML = ''; return; }
     const SHOWN = innerWidth < 560 ? 4 : 6;
     const top = [...segs].sort((a, b) => b.entries - a.entries).slice(0, SHOWN);
-    if (winner && !top.some((s) => s.i === winner.i)) top.push(winner);
+    if (winner && !top.some((x) => x.i === winner.i)) top.push(winner);
     const rest = segs.length - top.length;
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     el.className = 'legend' + (winner ? ' decided' : '');
-    el.innerHTML = top.map((s) => `<li class="${winner && s.i === winner.i ? 'won' : ''}"><span class="sw" style="background:${PALETTE[s.i % PALETTE.length]}"></span><span class="nm">${esc(s.nickname)}</span><span class="pc">${((s.entries / total) * 100).toFixed(1)}%</span></li>`).join('')
+    el.innerHTML = top.map((x) => `<li class="${winner && x.i === winner.i ? 'won' : ''}"><span class="sw" style="background:${PALETTE[x.i % PALETTE.length]}"></span><span class="nm">${esc(x.nickname)}</span><span class="pc">${((x.entries / total) * 100).toFixed(1)}%</span></li>`).join('')
       + (rest > 0 ? `<li class="more">+ ${fmt.format(rest)} more ${rest === 1 ? 'person' : 'people'}</li>` : '');
   }
-  function setPointer(frac) { $('pointer').style.left = `${Math.min(Math.max(frac, 0), 1) * 100}%`; }
+
+  // The slices are painted once onto an offscreen canvas; each frame just rotates that picture.
+  let W = null; // { segs, total, layout, img, size, R, theta, highlight }
+  function paintWheel(highlight = null) {
+    const c = $('wheel'), dpr = Math.min(devicePixelRatio || 1, 2), size = c.clientWidth;
+    const R = size / 2 - Math.max(8, size * 0.02); // room for the hard shadow
+    const off = document.createElement('canvas'); off.width = off.height = Math.round(size * dpr);
+    const g = off.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, size / 2 * dpr, size / 2 * dpr);
+    const { total, layout, segs } = W;
+    g.fillStyle = '#fbf7f8'; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); // paper base, so faded slices stay light
+    if (total) {
+      const a = (Math.PI * 2) / total;
+      const pad = total > 600 ? 0.004 : 0; // hide hairline gaps between tiny slices
+      for (let q = 0; q < total;) { // paint runs of the same person in one go
+        const who = layout.owner[layout.order[q]]; let e = q + 1;
+        while (e < total && layout.owner[layout.order[e]] === who) e++;
+        g.globalAlpha = highlight && who !== highlight.i ? 0.16 : 1;
+        g.fillStyle = PALETTE[who % PALETTE.length];
+        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, q * a - pad, e * a + pad); g.closePath(); g.fill();
+        q = e;
+      }
+      g.globalAlpha = 1;
+      const arc = a * R; // width of one slice at the rim
+      if (arc >= 4) { // dividers when slices are wide enough to see them
+        g.strokeStyle = 'rgba(20,9,15,.35)'; g.lineWidth = 1;
+        for (let q = 0; q < total; q++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q * a) * R, Math.sin(q * a) * R); g.stroke(); }
+      }
+      if (arc * 0.85 >= 12) { // names on the slices when they fit (smaller giveaways and practice runs)
+        const fs = Math.min(20, Math.floor(arc * 0.7));
+        g.font = `800 ${fs}px Inter, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+        const byI = new Map(segs.map((x) => [x.i, x]));
+        for (let q = 0; q < total; q++) {
+          const who = layout.owner[layout.order[q]];
+          if (highlight && who !== highlight.i) continue;
+          g.save(); g.rotate((q + 0.5) * a); g.fillStyle = darkSlice(who) ? '#fff' : '#14090f';
+          const name = fitText(g, byI.get(who).nickname, R * 0.68);
+          if (name) g.fillText(name, R - 12, 1);
+          g.restore();
+        }
+      }
+    }
+    g.lineWidth = Math.max(3, size * 0.008); g.strokeStyle = '#14090f';
+    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.stroke();
+    W.img = off; W.size = size; W.R = R; W.highlight = highlight;
+  }
+  function renderFrame() {
+    if (!W) return;
+    const c = $('wheel'), dpr = Math.min(devicePixelRatio || 1, 2), size = c.clientWidth;
+    if (!W.img || W.size !== size) paintWheel(W.highlight);
+    c.width = c.height = Math.round(size * dpr);
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cx0 = size / 2, R = W.R, sh = Math.max(5, size * 0.012);
+    g.fillStyle = '#14090f'; g.beginPath(); g.arc(cx0 + sh, cx0 + sh, R, 0, Math.PI * 2); g.fill(); // hard sticker shadow
+    g.save(); g.translate(cx0, cx0); g.rotate(W.theta); g.drawImage(W.img, -size / 2, -size / 2, size, size); g.restore();
+    if (!W.total) { g.fillStyle = '#fbf7f8'; g.beginPath(); g.arc(cx0, cx0, R - 2, 0, Math.PI * 2); g.fill(); }
+    // hub
+    const hub = R * 0.24;
+    g.fillStyle = '#fbf7f8'; g.strokeStyle = '#14090f'; g.lineWidth = Math.max(3, size * 0.008);
+    g.beginPath(); g.arc(cx0, cx0, hub, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#14090f'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `400 ${Math.round(hub * 0.5)}px Shrikhand, Georgia, serif`; g.fillText(W.total ? '$100' : '–', cx0, cx0 - hub * 0.08);
+    g.font = `800 ${Math.max(10, Math.round(hub * 0.17))}px Inter, sans-serif`; g.fillStyle = '#6b5560';
+    g.fillText(W.total ? `${fmt.format(W.total)} slices` : 'no entries', cx0, cx0 + hub * 0.4);
+    // pointer on the right, pointing in (gold with an ink edge)
+    const px = cx0 + R + sh * 0.2, pl = R * 0.16, pw = R * 0.075;
+    g.beginPath(); g.moveTo(px - pl, cx0); g.lineTo(px + pl * 0.15, cx0 - pw); g.lineTo(px + pl * 0.15, cx0 + pw); g.closePath();
+    g.fillStyle = '#e8b84a'; g.fill(); g.lineWidth = Math.max(3, size * 0.007); g.lineJoin = 'round'; g.strokeStyle = '#14090f'; g.stroke();
+  }
+  // Which ticket sits under the pointer (3 o'clock) at rotation theta.
+  function ticketAt(theta) {
+    const a = (Math.PI * 2) / W.total;
+    const phi = (((-theta) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    return W.layout.order[Math.min(Math.floor(phi / a), W.total - 1)];
+  }
 
   function showPool(pool, practice) {
     const segs = segments(pool);
     const total = segs.length ? segs[segs.length - 1].to : 0;
     $('chipEntries').textContent = `${fmt.format(total)} ${total === 1 ? 'entry' : 'entries'}`;
     $('chipPeople').textContent = `${fmt.format(pool.length)} ${pool.length === 1 ? 'person' : 'people'}`;
-    $('scaleEnd').textContent = `Ticket ${fmt.format(total || 0)}`;
     $('watermark').hidden = !practice;
-    drawBar(segs, total);
+    W = { segs, total, layout: wheelLayout(segs, total), img: null, size: 0, R: 0, theta: W?.theta ?? -Math.PI / 2, highlight: null };
+    paintWheel(); renderFrame();
     renderLegend(segs, total);
-    setPointer(0);
     return { segs, total };
   }
+  // Gentle drift while waiting, so the recording never looks frozen.
+  let idleLast = 0;
+  function idleSpin(t) {
+    if (W && !running && !showed && !reduceMotion && W.total) { W.theta += Math.min((t - (idleLast || t)) / 1000, 0.1) * 0.12; renderFrame(); }
+    idleLast = t; requestAnimationFrame(idleSpin);
+  }
+  requestAnimationFrame(idleSpin);
 
   // ---------- sound ----------
   let ac = null;
@@ -371,36 +431,42 @@
     $('curWho').textContent = 'Get ready…'; $('curSub').textContent = `${fmt.format(total)} tickets in the draw`;
     const { segs } = showPool(pool, practice);
     if (skipped) $('chipPeople').textContent += ` · ${skipped} previous winner${skipped === 1 ? '' : 's'} left out`;
-    lastShow = { segs, total, practice, highlight: null, frac: 0 };
+    lastShow = { segs, total, practice, highlight: null };
     await countdown();
 
-    const target = pick / total;
-    const T = reduceMotion ? 1200 : 9000;
-    const amp = Math.max(target, 1 - target) + 0.05;
-    const waves = 6.5; // how many sweeps across the bar before it settles
+    // Spin: several full turns, easing out so the ticket under the pointer at the end is the real pick.
+    const k = Math.min(Math.floor(pick), total - 1);
+    const a = (Math.PI * 2) / total;
+    const into = 0.15 + 0.7 * (pick - Math.floor(pick)); // where inside the slice it stops (kept off the edges)
+    const phiEnd = (W.layout.posOf[k] + into) * a;
+    const th0 = W.theta;
+    const turns = reduceMotion ? 1 : 7;
+    const thEnd = th0 + turns * Math.PI * 2 + ((((-phiEnd - th0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
+    const T = reduceMotion ? 1500 : 9500;
     const t0 = performance.now();
-    let lastIdx = -1;
+    let lastWho = -1, lastTick = 0;
     await new Promise((resolve) => {
       const step = (now) => {
         const u = Math.min((now - t0) / T, 1);
-        const decay = (1 - u) ** 3; // sweeps shrink as it slows down
-        const frac = Math.min(Math.max(target + decay * amp * Math.cos(u * Math.PI * waves), 0), 0.999999);
-        lastShow.frac = frac;
-        setPointer(frac);
-        const ticket = frac * total;
-        const s = segAt(segs, ticket);
-        if (s.i !== lastIdx) { lastIdx = s.i; $('curWho').textContent = s.nickname; tick(); }
-        $('curSub').textContent = `Ticket #${fmt.format(Math.floor(ticket) + 1)} of ${fmt.format(total)}`;
+        const ease = 1 - (1 - u) ** 4;
+        W.theta = th0 + (thEnd - th0) * ease;
+        renderFrame();
+        const ticket = ticketAt(W.theta);
+        const who = W.layout.owner[ticket];
+        if (who !== lastWho) {
+          lastWho = who; $('curWho').textContent = segs[who].nickname;
+          if (now - lastTick > 45) { tick(); lastTick = now; }
+        }
+        $('curSub').textContent = `Ticket #${fmt.format(ticket + 1)} of ${fmt.format(total)}`;
         if (u < 1) requestAnimationFrame(step); else resolve();
       };
       requestAnimationFrame(step);
     });
 
-    // land exactly on the real pick
+    // land exactly on the real pick: light up the winner's slices all the way round
     const win = segAt(segs, pick);
-    setPointer(target);
-    lastShow.highlight = win; lastShow.frac = target;
-    drawBar(segs, total, win);
+    lastShow.highlight = win;
+    paintWheel(win); renderFrame();
     renderLegend(segs, total, win);
     const odds = (win.entries / total) * 100;
     $('curLabel').innerHTML = practice ? 'Practice winner' : '<span class="winner-script">and the winner is</span>';
@@ -484,7 +550,7 @@
       if (!$('realBtn').disabled) realDraw(); else if (!$('practiceBtn').disabled) practice();
     }
   });
-  addEventListener('resize', () => { if (lastShow) { drawBar(lastShow.segs, lastShow.total, lastShow.highlight); renderLegend(lastShow.segs, lastShow.total, lastShow.highlight); setPointer(lastShow.frac); } sizeConfetti(); });
+  addEventListener('resize', () => { if (W) { W.img = null; renderFrame(); } if (lastShow) renderLegend(lastShow.segs, lastShow.total, lastShow.highlight); sizeConfetti(); });
 
   loadState();
   setInterval(() => { if (!running) loadState(); }, 10000);
