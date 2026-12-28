@@ -518,7 +518,7 @@
     if (running) return;
     try {
       if (state?.winner) return replay();
-      if (!confirm('Draw the REAL winner now? This is saved and can’t be redone (the reveal can be replayed).')) return;
+      if (!confirm('Draw the REAL winner now?\n\nIt’s saved to the log. Afterwards you can replay the reveal, or respin to pick a new winner.')) return;
       say('Drawing…');
       const r = await call('draw');
       runShow({ pool: r.pool, pick: r.pick, total: r.total, seed: r.seed, winner: r.winner, practice: false, respin: r.respin, skipped: r.skipped });
