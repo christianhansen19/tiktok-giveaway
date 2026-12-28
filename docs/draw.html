@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Mrs+Saint+Delafield&family=Shrikhand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-  main { max-width: 920px; padding-top: 16px; }
+  main { max-width: 1560px; padding-top: 12px; padding-bottom: 8px; }
   [hidden] { display: none !important; }
 
   /* ---------- stage (what gets recorded) ---------- */
@@ -24,6 +24,12 @@
 
   /* the wheel: one slice for every entry */
   .wheelwrap { position: relative; width: min(600px, 100%); aspect-ratio: 1; margin: 18px auto 4px; }
+  .countdown { z-index: 2; }
+
+  /* ---------- one screen: wheel on the left, everything else on the right ---------- */
+  .board { display: grid; gap: 8px; }
+  .side { min-width: 0; }
+  .controls { text-align: left; }
   #wheel { display: block; width: 100%; height: 100%; }
 
   /* who has the biggest chances: names the people behind the colors on the wheel */
@@ -40,21 +46,20 @@
   .legend.decided li.won { opacity: 1; background: var(--gold); box-shadow: 2px 2px 0 var(--ink); }
   .legend.decided li.won .pc { color: var(--ink); }
 
-  .current { margin: 18px auto 0; max-width: 620px; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--sticker); height: 174px; display: grid; place-items: center; overflow: hidden; }
+  .current { margin: 18px auto 0; max-width: 620px; padding: 12px 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--sticker); height: 118px; display: grid; place-items: center; overflow: hidden; }
   .current > div { width: 100%; min-width: 0; }
   .current .label { font: 800 .75rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   /* one line, always: a long name shrinks instead of wrapping, so the box never changes height mid-spin */
-  .current .who { font: 400 clamp(1.7rem, 7vw, 3rem)/1.2 var(--display); margin: 8px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .current .who { font: 400 clamp(1.6rem, 6vw, 2.5rem)/1.2 var(--display); margin: 6px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .current .sub { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .current.win { background: var(--gold); animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
   .current.win .label, .current.win .sub { color: var(--ink); }
   @keyframes pop { 0% { transform: scale(.85); } 100% { transform: scale(1); } }
-  .current .winner-script { display: block; font-family: var(--script); font-size: clamp(2.2rem, 8vw, 3.2rem); line-height: .9; text-transform: none; letter-spacing: 0; color: var(--ink); }
 
-  .verify { margin-top: 14px; font-size: .85rem; font-weight: 700; color: var(--muted); overflow-wrap: anywhere; height: 3.2em; line-height: 1.6; }
+  .verify { margin-top: 12px; font-size: .85rem; font-weight: 700; color: var(--muted); overflow-wrap: anywhere; height: 3.2em; line-height: 1.6; }
   .verify > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .verify .seed { font-weight: 600; opacity: .85; }
-  .verify.ok { color: var(--ok); }
+  .verify.ok { color: #1d5a32; }
   .verify.bad { color: #b3122f; }
 
   .countdown { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -67,24 +72,61 @@
   .controls .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
   @media (min-width: 560px) { .controls .actions.two { grid-template-columns: 1fr 1fr; } }
   .controls .btn { width: 100%; }
-  .controls .btn.big { min-height: 58px; font-size: 1.1rem; }
+  .controls .btn.big { min-height: 52px; font-size: 1.05rem; }
   .controls .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .winbox { margin-top: 4px; padding: 12px 14px; border: 2px dashed var(--ink); border-radius: 14px; }
+  .winbox { padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 14px; }
   .winbox .now { font-weight: 800; }
   .winbox .now b { font-family: var(--display); font-weight: 400; font-size: 1.15em; }
   kbd { font: 800 .8em var(--sans); padding: 1px 6px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); }
-  .msg { margin-top: 10px; font-weight: 600; color: var(--muted); }
-  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 6px 2px 0; color: var(--ink); font-size: .95rem; cursor: pointer; }
+  .msg { margin-top: 8px; font-weight: 600; color: var(--muted); font-size: .92rem; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 4px 2px 0; color: var(--ink); font-size: .95rem; cursor: pointer; }
   .check input { width: 22px; height: 22px; min-height: 0; accent-color: var(--rose-deep); }
   .msg.err { color: #b3122f; }
-  .row-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-  .row-btns .btn { flex: 1 1 160px; min-height: 44px; font-size: .9rem; }
-  body.clean .controls, body.clean .backlink { display: none; }
-  body.clean main { padding-top: 24px; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .row-btns .btn { flex: 1 1 110px; min-height: 42px; font-size: .85rem; padding: 6px 10px; }
+  .tip { margin: 10px 0 0; font-size: .82rem; color: var(--muted); font-weight: 600; }
+  #signinBox h2 { margin-bottom: 2px; }
+  body.clean .controls { display: none; }
+  body.clean main { padding-top: 12px; }
   .hint-toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; font-size: .85rem; transition: opacity .4s; }
   .backlink { text-align: center; margin-top: 16px; font-weight: 700; }
   .backlink a { color: var(--ink); }
 
+  /* ---------- the winner pop-up ---------- */
+  .winmodal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(20, 9, 15, .5); backdrop-filter: blur(3px); animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .wm-card { position: relative; width: min(680px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 26px 26px 22px; text-align: center; background: var(--gold); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 9px 9px 0 var(--ink); animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
+  .wm-kicker { font-family: var(--script); font-size: clamp(2.6rem, 9vw, 4rem); line-height: .9; }
+  .wm-kicker.practice { font: 800 .95rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; padding: 10px 0 4px; }
+  .wm-name { margin: 12px 0 10px; font: 400 clamp(2.4rem, 9vw, 5rem)/1.05 var(--display); color: var(--paper); -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); overflow-wrap: anywhere; }
+  .wm-stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+  .wm-stats span { padding: 5px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .wm-card .verify { height: auto; margin-top: 14px; color: var(--ink); }
+  .wm-card .verify.bad { color: #8a0c22; }
+  .wm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .wm-actions .btn { width: 100%; min-height: 50px; }
+  .wm-actions .btn.paper { background: var(--paper); color: var(--ink); }
+  .wm-actions .full { grid-column: 1 / -1; }
+  .wm-keys { margin-top: 10px; font-size: .82rem; font-weight: 700; }
+  body.clean .wm-actions, body.clean .wm-keys { display: none; }
+
+  /* wide screens: placed last so these win over the defaults above */
+  @media (min-width: 900px) {
+    .stage { padding: 16px 22px; }
+    .board { grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 26px; align-items: center; }
+    .wheelcol { display: grid; place-items: center; min-width: 0; }
+    /* as big as the screen height allows */
+    .wheelwrap { width: min(100%, calc(100vh - 80px), 980px); margin: 0 auto; }
+    .stage .script { font-size: 2.6rem; }
+    .stage .title { font-size: 3.2rem; }
+    .chips { margin: 10px 0 4px; }
+    .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+    .current { margin-top: 12px; height: 104px; }
+    .legend { margin-top: 10px; }
+    .stage .title { margin-top: -8px; }
+    .controls { margin-top: 14px; padding-top: 14px; border-top: 2px dashed rgba(20, 9, 15, .25); }
+    body.clean .current { height: 150px; }
+  }
   #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
 </style>
 </head>
@@ -93,63 +135,79 @@
 <main>
   <section class="card stage" id="stage" aria-live="polite">
     <div class="watermark" id="watermark" hidden>PRACTICE</div>
-    <p class="script">olivia the og</p>
-    <h1 class="title">The Draw</h1>
-    <div class="chips">
-      <span class="chip gold">$100 gift card</span>
-      <span class="chip" id="chipEntries">– entries</span>
-      <span class="chip" id="chipPeople">– people</span>
-    </div>
+    <div class="board">
+      <div class="wheelcol">
+        <div class="wheelwrap">
+          <canvas id="wheel" role="img" aria-label="The wheel: one slice for every entry, mixed all the way round. More of your color = better odds."></canvas>
+          <div class="countdown" id="countdown" hidden></div>
+        </div>
+      </div>
 
-    <div class="wheelwrap">
-      <canvas id="wheel" role="img" aria-label="The wheel: one slice for every entry, mixed all the way round. More of your color = better odds."></canvas>
-    </div>
-    <ul class="legend" id="legend" aria-label="Biggest chances to win"></ul>
+      <div class="side">
+        <p class="script">olivia the og</p>
+        <h1 class="title">The Draw</h1>
+        <div class="chips">
+          <span class="chip gold">$100 gift card</span>
+          <span class="chip" id="chipEntries">– entries</span>
+          <span class="chip" id="chipPeople">– people</span>
+        </div>
 
-    <div class="current" id="current">
-      <div>
-        <div class="label" id="curLabel">Every entry is a slice</div>
-        <div class="who" id="curWho">Ready?</div>
-        <div class="sub" id="curSub">More entries = more slices = better odds</div>
+        <div class="current" id="current">
+          <div>
+            <div class="label" id="curLabel">Every entry is a slice</div>
+            <div class="who" id="curWho">Ready?</div>
+            <div class="sub" id="curSub">More entries = more slices = better odds</div>
+          </div>
+        </div>
+        <ul class="legend" id="legend" aria-label="Biggest chances to win"></ul>
+
+        <!-- controls: hidden in clean view -->
+        <div class="controls" id="controls">
+          <div id="signinBox" hidden>
+            <h2>Sign in</h2>
+            <p class="muted" style="margin:0;font-size:.9rem">The real draw needs the admin password. A practice run works without it.</p>
+            <label for="pw">Password</label>
+            <input id="pw" type="password" autocomplete="current-password">
+            <div class="actions"><button class="btn" id="signin" type="button">Sign in</button></div>
+          </div>
+
+          <!-- after a real draw: respin is the main action -->
+          <div id="respinBox" class="winbox" hidden>
+            <div class="now">Current winner: <b id="winName">–</b></div>
+            <div class="actions two">
+              <button class="btn big" id="respinBtn" type="button">🎲 Respin</button>
+              <button class="btn alt big" id="replayBtn" type="button">↻ Replay reveal</button>
+            </div>
+            <label class="check"><input type="checkbox" id="skipPrev" checked> Previous winners can’t win the respin</label>
+          </div>
+          <div class="actions two" id="drawRow">
+            <button class="btn big" id="realBtn" type="button" disabled>🎁 Draw the winner</button>
+            <button class="btn alt big" id="practiceBtn" type="button">Practice run</button>
+          </div>
+          <div class="msg" id="msg" role="status" aria-live="polite">Loading…</div>
+          <div class="row-btns">
+            <button class="btn alt" id="practiceSmall" type="button" hidden>Practice run</button>
+            <button class="btn alt" id="soundBtn" type="button" aria-pressed="true">🔊 Sound on</button>
+            <button class="btn alt" id="cleanBtn" type="button">🎥 Clean view</button>
+          </div>
+          <p class="tip">Clean view keys: <kbd>Space</kbd> draw/replay · <kbd>R</kbd> respin · <kbd>Esc</kbd> buttons · <a href="admin.html">Admin</a></p>
+        </div>
       </div>
     </div>
-    <div class="verify" id="verify"></div>
-    <div class="countdown" id="countdown" hidden></div>
   </section>
-
-  <section class="card controls" id="controls">
-    <div id="signinBox" hidden>
-      <h2>Sign in</h2>
-      <p class="muted" style="margin:0">The real draw needs the admin password. A practice run works without it.</p>
-      <label for="pw">Password</label>
-      <input id="pw" type="password" autocomplete="current-password">
-      <div class="actions"><button class="btn" id="signin" type="button">Sign in</button></div>
-    </div>
-
-    <!-- after a real draw: respin is the main action -->
-    <div id="respinBox" class="winbox" hidden>
-      <div class="now">Current winner: <b id="winName">–</b></div>
-      <div class="actions two">
-        <button class="btn big" id="respinBtn" type="button">🎲 Respin the winner</button>
-        <button class="btn alt big" id="replayBtn" type="button">↻ Replay the reveal</button>
-      </div>
-      <label class="check"><input type="checkbox" id="skipPrev" checked> Previous winners can’t win the respin</label>
-    </div>
-    <div class="actions two" id="drawRow">
-      <button class="btn big" id="realBtn" type="button" disabled>🎁 Draw the real winner</button>
-      <button class="btn alt big" id="practiceBtn" type="button">Practice run</button>
-    </div>
-    <div class="msg" id="msg" role="status" aria-live="polite">Loading…</div>
-    <button class="btn alt" id="practiceSmall" type="button" hidden style="margin-top:10px">Practice run (doesn’t change the winner)</button>
-    <div class="row-btns">
-      <button class="btn alt" id="soundBtn" type="button" aria-pressed="true">🔊 Sound on</button>
-      <button class="btn alt" id="cleanBtn" type="button">🎥 Clean view for recording</button>
-    </div>
-    <p class="muted" style="margin:12px 0 0;font-size:.9rem">Recording: press <b>Clean view</b> (this panel hides), then <kbd>Space</kbd> to draw or replay, <kbd>R</kbd> to respin, <kbd>Esc</kbd> to bring this panel back.</p>
-  </section>
-  <p class="backlink"><a href="admin.html">← Back to admin</a></p>
 </main>
 <div class="hint-toast" id="hintToast" hidden></div>
+
+<div class="winmodal" id="winModal" role="dialog" aria-modal="true" aria-labelledby="wmName" hidden>
+  <div class="wm-card" tabindex="-1">
+    <div class="wm-kicker" id="wmKicker">and the winner is</div>
+    <div class="wm-name" id="wmName">–</div>
+    <div class="wm-stats" id="wmStats"></div>
+    <div class="verify" id="verify"></div>
+    <div class="wm-actions" id="wmActions"></div>
+    <div class="wm-keys" id="wmKeys"></div>
+  </div>
+</div>
 
 <script>
   const API = 'https://giveaway-api-production-d2ee64f6.up.railway.app';
@@ -199,7 +257,7 @@
     if (!state) { real.disabled = true; return say('Can’t reach the server right now. Retrying…', true); }
     if (hasWin) {
       $('respinBtn').disabled = $('replayBtn').disabled = !pw;
-      return say(pw ? `${state.draws > 1 ? `Respun ${state.draws - 1} time${state.draws > 2 ? 's' : ''} so far. ` : ''}Replay shows the same winner again. Respin picks a new one, and every spin is kept in the log.` : 'Sign in above to respin or replay.');
+      return say(pw ? `${state.draws > 1 ? `Respun ${state.draws - 1} time${state.draws > 2 ? 's' : ''}. ` : ''}Replay shows the same winner. Every spin is logged.` : 'Sign in above to respin or replay.');
     }
     if (state.active) { real.disabled = true; return say('The giveaway is still running. Stop it on the admin page before drawing. You can do a practice run now.'); }
     if (!(state.totalEntries > 0)) { real.disabled = true; return say('Nobody has any entries yet.'); }
@@ -252,7 +310,7 @@
   function renderLegend(segs, total, winner = null) {
     const el = $('legend');
     if (!total) { el.innerHTML = ''; return; }
-    const SHOWN = innerWidth < 560 ? 5 : 7; // plus the "+ more" chip: 3 rows of 2, or 2 rows of 4
+    const SHOWN = innerWidth < 560 || innerWidth >= 900 ? 5 : 7; // plus the "+ more" chip: 3 rows of 2, or 2 rows of 4
     const top = [...segs].sort((a, b) => b.entries - a.entries).slice(0, SHOWN);
     if (winner && !top.some((x) => x.i === winner.i)) top[top.length - 1] = winner; // swap in, so the row never grows
     const rest = segs.length - top.length;
@@ -449,13 +507,14 @@
     running = true; showed = true; updateControls();
     // one deliberate move to the wheel, instead of the page shifting under you
     const top = $('stage').getBoundingClientRect().top;
-    if (top < -4 || top > innerHeight * 0.3) scrollTo({ top: scrollY + top - 12, behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (innerWidth < 900 && (top < -4 || top > innerHeight * 0.3)) scrollTo({ top: scrollY + top - 12, behavior: reduceMotion ? 'auto' : 'smooth' });
+    closeWinner(false);
     $('verify').textContent = ''; $('verify').className = 'verify';
     const cur = $('current'); cur.classList.remove('win');
     $('curLabel').textContent = practice ? 'Practice run' : respin ? 'Respin: drawing a new winner' : 'Drawing the winner';
     $('curWho').textContent = 'Get ready…'; $('curSub').textContent = `${fmt.format(total)} tickets in the draw`;
     const { segs } = showPool(pool, practice);
-    if (skipped) $('chipPeople').textContent += ` · ${skipped} previous winner${skipped === 1 ? '' : 's'} left out`;
+    if (skipped) $('curLabel').textContent = `Respin · ${skipped} previous winner${skipped === 1 ? '' : 's'} left out`;
     lastShow = { segs, total, practice, highlight: null };
     await countdown();
 
@@ -494,11 +553,13 @@
     paintWheel(win); renderFrame();
     renderLegend(segs, total, win);
     const odds = (win.entries / total) * 100;
-    $('curLabel').innerHTML = practice ? 'Practice winner' : '<span class="winner-script">and the winner is</span>';
+    $('curLabel').textContent = practice ? 'Practice winner' : 'Winner';
     $('curWho').textContent = win.nickname;
-    $('curSub').textContent = `Ticket #${fmt.format(Math.floor(pick) + 1)} · ${fmt.format(win.entries)} ${win.entries === 1 ? 'entry' : 'entries'} (tickets ${fmt.format(win.from + 1)}–${fmt.format(win.to)}) · ${odds.toFixed(1)}% chance`;
+    $('curSub').textContent = `${fmt.format(win.entries)} ${win.entries === 1 ? 'entry' : 'entries'} · ${odds.toFixed(1)}% chance`;
     cur.classList.add('win');
     chime(); celebrate();
+    await sleep(reduceMotion ? 150 : 700); // let everyone see the pointer stop first
+    openWinner({ win, pick, total, odds, practice });
 
     // independent check: recompute the pick from the seed in this browser
     try {
@@ -513,6 +574,34 @@
     running = false; updateControls();
     if (!practice) loadState();
   }
+
+  // ---------- winner pop-up ----------
+  let lastFocus = null;
+  function openWinner({ win, pick, total, odds, practice }) {
+    $('wmKicker').textContent = practice ? 'Practice winner' : 'and the winner is';
+    $('wmKicker').className = 'wm-kicker' + (practice ? ' practice' : '');
+    $('wmName').textContent = win.nickname;
+    $('wmStats').replaceChildren(...[
+      `${fmt.format(win.entries)} ${win.entries === 1 ? 'entry' : 'entries'}`,
+      `${odds.toFixed(1)}% chance`,
+      `Ticket #${fmt.format(Math.floor(pick) + 1)} of ${fmt.format(total)}`,
+    ].map((t) => { const el = document.createElement('span'); el.textContent = t; return el; }));
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label; b.addEventListener('click', fn); return b; };
+    const acts = practice
+      ? [btn('Practice again', 'paper', () => { closeWinner(); practice_(); }), btn('Close', '', () => closeWinner())]
+      : [btn('🎲 Respin', '', () => { closeWinner(); respin(); }), btn('↻ Replay', 'paper', () => { closeWinner(); replay(); }), btn('Close', 'paper full', () => closeWinner())];
+    $('wmActions').replaceChildren(...acts);
+    $('wmKeys').innerHTML = practice ? '<kbd>Esc</kbd> to close' : '<kbd>R</kbd> respin · <kbd>Space</kbd> replay · <kbd>Esc</kbd> close';
+    lastFocus = document.activeElement;
+    $('winModal').hidden = false;
+    (document.body.classList.contains('clean') ? $('winModal').querySelector('.wm-card') : acts[acts.length - 1]).focus({ preventScroll: true });
+  }
+  function closeWinner(restore = true) {
+    if ($('winModal').hidden) return;
+    $('winModal').hidden = true;
+    if (restore && lastFocus?.focus) lastFocus.focus({ preventScroll: true });
+  }
+  $('winModal').addEventListener('click', (e) => { if (e.target === $('winModal')) closeWinner(); });
 
   async function realDraw() {
     if (running) return;
@@ -543,6 +632,7 @@
       runShow({ pool: r.pool, pick: r.pick, total: r.total, seed: r.seed, winner: r.winner, practice: false, respin: true, skipped: r.skipped });
     } catch (e) { say(e.message, true); loadState(); }
   }
+  const practice_ = () => practice();
   async function practice() {
     if (running) return;
     const pool = practicePool();
@@ -571,10 +661,21 @@
   paintSound();
   let hintTimer;
   function hint(text) { const h = $('hintToast'); h.textContent = text; h.hidden = false; h.style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.style.opacity = 0; setTimeout(() => (h.hidden = true), 400); }, 1800); }
-  $('cleanBtn').addEventListener('click', () => { document.body.classList.add('clean'); scrollTo({ top: 0 }); hint(state?.winner ? 'Clean view. Space to replay, R to respin, Esc for controls' : 'Clean view. Space to start, Esc for controls'); });
+  $('cleanBtn').addEventListener('click', () => { document.body.classList.add('clean'); scrollTo({ top: 0 }); hint(state?.winner ? 'Clean view. Space to replay, R to respin, Esc for buttons' : 'Clean view. Space to start, Esc for buttons'); });
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof Element && e.target.closest('input, textarea, select')) return; // typing, not a shortcut
-    if (e.key === 'Escape') document.body.classList.remove('clean');
+    const modalOpen = !$('winModal').hidden;
+    if (e.key === 'Escape') { if (modalOpen) closeWinner(); else document.body.classList.remove('clean'); return; }
+    if (modalOpen && !running && state?.winner && pw && !lastShow?.practice) {
+      if (e.key === 'r' || e.key === 'R') { closeWinner(); return respin(); }
+      if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); closeWinner(); return replay(); }
+    }
+    if (modalOpen && e.key === 'Tab') { // keep focus inside the pop-up
+      const f = [...$('winModal').querySelectorAll('button')]; if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
     if (!document.body.classList.contains('clean') || running) return;
     if (e.key === ' ') {
       e.preventDefault();
