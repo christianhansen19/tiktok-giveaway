@@ -511,10 +511,9 @@
     closeWinner(false);
     $('verify').textContent = ''; $('verify').className = 'verify';
     const cur = $('current'); cur.classList.remove('win');
-    $('curLabel').textContent = practice ? 'Practice run' : respin ? 'Respin: drawing a new winner' : 'Drawing the winner';
+    $('curLabel').textContent = practice ? 'Practice run' : 'Drawing the winner';
     $('curWho').textContent = 'Get ready…'; $('curSub').textContent = `${fmt.format(total)} tickets in the draw`;
     const { segs } = showPool(pool, practice);
-    if (skipped) $('curLabel').textContent = `Respin · ${skipped} previous winner${skipped === 1 ? '' : 's'} left out`;
     lastShow = { segs, total, practice, highlight: null };
     await countdown();
 
